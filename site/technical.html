@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<!-- Made from docs/technical.md by site/pages/make.mjs. Change it there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Ratatosk Chat works, in full</title>
+<meta name="description" content="How Ratatosk is built: keys, encryption, groups, voice, the network, the tracker, updates and known risks.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#12302D">
+<link rel="canonical" href="https://ratatosk.chat/technical.html">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="technical.css">
+</head>
+<body class="technical">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+  <nav aria-label="Site">
+    <a class="brand" href="index.html"><img src="img/icon.svg" width="36" height="36" alt="">Ratatosk Chat</a>
+    <div>
+      <a href="how.html">The simple version</a>
+      <a href="ratatosk-cab.pdf" download>CAB (PDF)</a>
+      <a href="ratatosk-risk-assessment.pdf" download>Risk assessment (PDF)</a>
+      <a href="ratatosk-dependencies.pdf" download>Dependencies (PDF)</a>
+      <a href="https://github.com/casperzeil/ratatosk-chat">GitHub</a>
+    </div>
+  </nav>
+  <div class="wrap">
+    <h1>How Ratatosk Chat works, in full</h1>
+    <div class="intro-text"><p>This is the technical description of the whole project: the app, the tracker, the encryption and the code. It is for people who want to understand it, check it or change it, and it says as clearly what is missing as what is there. Ratatosk Chat is made for gamers and their friends. The app itself is simply called Ratatosk, as in the rest of this text. It takes security seriously, but it isn&#39;t made for journalists or whistleblowers.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><td></td><td></td></tr></thead><tbody><tr><th scope="row">Describes</th><td>Test version 0.0.8 for Linux and Windows, which only friends of the project have. What version 0.1.0 adds is described too and says so. It isn&#39;t finished yet, and its results aren&#39;t in</td></tr>
+<tr><th scope="row">Code</th><td>Not public yet. It follows on GitHub, under GPL-3.0</td></tr>
+<tr><th scope="row">Date</th><td>31 December 2026</td></tr>
+<tr><th scope="row">Status</th><td>In development. No release, and no outside security review yet</td></tr></tbody></table></div>
+</div>
+  </div>
+</header>
+<div class="wrap columns">
+  <details class="contents" open>
+    <summary>Contents</summary>
+    <nav aria-label="Contents"><ol><li><a href="#read-this-first">Read this first</a></li>
+<li><a href="#the-whole-system-on-one-page">The whole system on one page</a></li>
+<li><a href="#the-cryptography-at-a-glance">The cryptography at a glance</a></li>
+<li><a href="#identity-and-keys">Identity and keys</a></li>
+<li><a href="#how-two-devices-connect">How two devices connect</a></li>
+<li><a href="#the-tracker">The tracker</a></li>
+<li><a href="#how-friends-find-each-other">How friends find each other</a></li>
+<li><a href="#groups">Groups</a></li>
+<li><a href="#messages-history-and-files">Messages, history and files</a></li>
+<li><a href="#voice-and-screen-sharing">Voice and screen sharing</a></li>
+<li><a href="#lan-games">LAN games</a></li>
+<li><a href="#on-your-computer">On your computer</a></li>
+<li><a href="#releases-and-updates">Releases and updates</a></li>
+<li><a href="#who-can-see-what">Who can see what</a></li>
+<li><a href="#what-isn39t-built-yet">What isn&#39;t built yet</a></li>
+<li><a href="#how-it-is-tested">How it is tested</a></li>
+<li><a href="#exact-constructions">Exact constructions</a></li>
+<li><a href="#build-it-and-check-it">Build it and check it</a></li></ol></nav>
+  </details>
+  <main id="main">
+<h2 id="read-this-first">Read this first</h2>
+<p>Each part below is marked with one of three words:</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th></tr></thead><tbody><tr><th scope="row"><strong>Built</strong></th><td>In the <code>main</code> branch, with tests</td></tr>
+<tr><th scope="row"><strong>In review</strong></th><td>Written, in an open pull request. It can still change. Nothing on this page is at the moment</td></tr>
+<tr><th scope="row"><strong>Planned</strong></th><td>Designed, but there is no finished code</td></tr></tbody></table></div>
+<p><strong>What the design gets right,</strong> and what the rest of this page backs up:</p>
+<ul>
+<li>No company or server in the middle holds messages, accounts or a list of friends.</li>
+<li>Every connection uses a classical and a post-quantum key exchange together, with no way to fall back to less.</li>
+<li>Groups use MLS, an open standard, with new keys after every removal.</li>
+<li>A tracker proves its own key before the app trusts it, and writes no user data to disk.</li>
+<li>The working keys stay in one program. The interface, and the programs that open pictures and sound, never get them.</li>
+</ul>
+<p><strong>What is important to know</strong> before you rely on it:</p>
+<ul>
+<li><strong>No outside expert has reviewed the encryption.</strong> That has to happen before the public release. Until then, don&#39;t use Ratatosk where your safety depends on it.</li>
+<li><strong>AI did most of the work.</strong> The code, the tests, most of the detailed design and the internal security reviews were made by Claude, an AI by Anthropic. The idea, the goals and the final say are those of the project lead, a systems and network architect with a background in penetration testing, who reads the code to understand and check it, the most important parts first, but not every line. The reviewer is separate from the builder and has found serious mistakes, but both are the same kind of AI and can share blind spots. &quot;Reviewed&quot; on this page never means an independent review.</li>
+<li><strong>Most tests ran on Linux with a simulated network.</strong> Real home connections and many devices at once are largely untested.</li>
+<li><strong>Where this page and the code differ, the code is right</strong> and the page has a mistake. Please report it.</li>
+</ul>
+<p>Three documents go with this one. The <a href="ratatosk-cab.pdf">CAB document</a> describes the release: what is in it, what has to be true first, and how to go back. The <a href="ratatosk-risk-assessment.pdf">risk assessment</a> lists what can go wrong. <a href="ratatosk-dependencies.pdf">What Ratatosk Chat is made of</a> names every package by others.</p>
+<h2 id="the-whole-system-on-one-page">The whole system on one page</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Three computers connect directly to each other with encrypted connections. A tracker above them helps them find each other and relays traffic when needed.">
+<title>Devices talk to each other, a tracker only helps them meet</title>
+<defs><marker id="diagrams-overview-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-overview-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-overview-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-overview-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="560" fill="#E6EFEB"/>
+<rect x="330" y="30" width="300" height="110" rx="10" fill="#A9BFB8"/>
+<text x="480.0" y="67.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Tracker</text>
+<text x="480.0" y="90.6" font-size="16" fill="#152422" text-anchor="middle">anyone can host one</text>
+<text x="480.0" y="113.6" font-size="16" fill="#152422" text-anchor="middle">keeps sealed notes in memory</text>
+<rect x="40" y="300" width="240" height="120" rx="10" fill="#E3B66B"/>
+<text x="160.0" y="342.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Deniz's computer</text>
+<text x="160.0" y="365.6" font-size="16" fill="#152422" text-anchor="middle">keys, messages, history</text>
+<text x="160.0" y="388.6" font-size="16" fill="#152422" text-anchor="middle">the Ratatosk app</text>
+<rect x="360" y="300" width="240" height="120" rx="10" fill="#E3B66B"/>
+<text x="480.0" y="342.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Ada's computer</text>
+<text x="480.0" y="365.6" font-size="16" fill="#152422" text-anchor="middle">keys, messages, history</text>
+<text x="480.0" y="388.6" font-size="16" fill="#152422" text-anchor="middle">the Ratatosk app</text>
+<rect x="680" y="300" width="240" height="120" rx="10" fill="#E3B66B"/>
+<text x="800.0" y="342.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Kaan's computer</text>
+<text x="800.0" y="365.6" font-size="16" fill="#152422" text-anchor="middle">keys, messages, history</text>
+<text x="800.0" y="388.6" font-size="16" fill="#152422" text-anchor="middle">the Ratatosk app</text>
+<line x1="160" y1="300" x2="340" y2="142" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-overview-svg-h)" marker-start="url(#diagrams-overview-svg-h)"/>
+<line x1="480" y1="300" x2="480" y2="142" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-overview-svg-h)" marker-start="url(#diagrams-overview-svg-h)"/>
+<line x1="800" y1="300" x2="620" y2="142" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-overview-svg-h)" marker-start="url(#diagrams-overview-svg-h)"/>
+<line x1="282" y1="360" x2="358" y2="360" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-overview-svg-s)" marker-start="url(#diagrams-overview-svg-s)"/>
+<line x1="602" y1="360" x2="678" y2="360" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-overview-svg-s)" marker-start="url(#diagrams-overview-svg-s)"/>
+<path d="M160 422C160 500 800 500 800 422" fill="none" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-overview-svg-s)" marker-start="url(#diagrams-overview-svg-s)"/>
+<line x1="40" y1="530" x2="100" y2="530" stroke="#1B6B5F" stroke-width="3"/>
+<text x="112" y="536" font-size="16" fill="#152422">encrypted between devices: messages, voice, screens, files</text>
+<line x1="610" y1="530" x2="670" y2="530" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+<text x="682" y="536" font-size="16" fill="#152422">finding each other, relaying</text>
+</svg><figcaption>Three computers connect directly to each other with encrypted connections. A tracker above them helps them find each other and relays traffic when needed.</figcaption></figure>
+<p>There is no central service. Every computer runs the full app: it holds its own keys, its own history and the group&#39;s state. A <strong>tracker</strong> is a small program that anyone can host. It lets devices find each other, tells them their public address, and passes on encrypted traffic when two of them can&#39;t connect directly.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Language</th><th scope="col">State</th></tr></thead><tbody><tr><th scope="row">Engine (<code>crates/engine</code>)</th><td>Keys, groups, storage, connections, history, calls</td><td>Rust</td><td>Built</td></tr>
+<tr><th scope="row">Signatures (<code>crates/hybrid-sign</code>)</th><td>The only code that signs or verifies</td><td>Rust</td><td>Built</td></tr>
+<tr><th scope="row">Tracker (<code>crates/tracker</code>)</th><td>The program people host</td><td>Rust</td><td>Built. The relay over UDP came with version 0.0.7</td></tr>
+<tr><th scope="row">Tracker protocol and client (<code>crates/tracker-proto</code>, <code>crates/tracker-client</code>)</th><td>Messages, addresses, certificates, sign-in</td><td>Rust</td><td>Built</td></tr>
+<tr><th scope="row">Interface (<code>ui</code>)</th><td>What you see</td><td>TypeScript, Svelte</td><td>Built</td></tr>
+<tr><th scope="row">Window (<code>shell</code>)</th><td>Joins the interface and the engine</td><td>Rust, Tauri 2</td><td>Built</td></tr>
+<tr><th scope="row">Picture program (<code>crates/pictures</code>)</th><td>Cleans pictures and clips</td><td>Rust</td><td>Built</td></tr>
+<tr><th scope="row">Voice program (<code>crates/voice</code>)</th><td>Microphone, noise and echo removal, Opus</td><td>Rust</td><td>Built</td></tr>
+<tr><th scope="row">Stream program (<code>crates/stream</code>)</th><td>Captures a window or screen and its sound, or a camera. Makes and opens video, and plays some clips</td><td>Rust, with OpenH264 in C++</td><td>Built. See <a href="#voice-and-screen-sharing">Voice and screen sharing</a> for where it was tried</td></tr>
+<tr><th scope="row">LAN program (<code>crates/lan</code>)</th><td>The network adapter of a LAN game, and the filter for it</td><td>Rust, with Wintun by WireGuard on Windows</td><td>Built for Linux and Windows. See <a href="#lan-games">LAN games</a></td></tr>
+<tr><th scope="row">Home tracker (<code>crates/home</code>)</th><td>The tracker program for friends on your own computer, closed in</td><td>Rust</td><td>Built for Linux and Windows, experimental. See <a href="#on-your-own-computer">On your own computer</a></td></tr>
+<tr><th scope="row">Release tools (<code>crates/release</code>)</th><td>Sign a list of files, and check it at every start. See <a href="#releases-and-updates">Releases and updates</a></td><td>Rust</td><td>Built. The published test versions are signed</td></tr>
+<tr><th scope="row">Updates in the app (<code>crates/update</code>)</th><td>Puts a checked new version in the place of the old one</td><td>Rust</td><td>Built for Linux and Windows, from version 0.0.8 on. See <a href="#updates-in-the-app">Updates in the app</a></td></tr></tbody></table></div>
+<p>layout.md shows where everything is in the repository.</p>
+<h2 id="the-cryptography-at-a-glance">The cryptography at a glance</h2>
+<p>The rule is <strong>hybrid wherever we control the format</strong>: a well-known classical algorithm and a post-quantum one together, so that an attacker has to break both. We use no cryptographic primitives of our own. We do combine existing ones in our own ways, and those combinations are where an outside review should look first.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Used for</th><th scope="col">Algorithms</th><th scope="col">Library</th></tr></thead><tbody><tr><th scope="row">Every connection</th><td>TLS 1.3 with X25519MLKEM768 and nothing else</td><td>rustls, aws-lc-rs</td></tr>
+<tr><th scope="row">Identity key</th><td>Ed25519 + <span class="whole">ML-DSA-65</span></td><td>ed25519-dalek, libcrux</td></tr>
+<tr><th scope="row">Device key, tracker key</th><td>Ed25519 + <span class="whole">ML-DSA-44</span></td><td>ed25519-dalek, libcrux</td></tr>
+<tr><th scope="row">Groups, messages</th><td>MLS (RFC 9420), suite <code>MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44</code> (0x0020)</td><td>OpenMLS, libcrux</td></tr>
+<tr><th scope="row">Voice, screen</th><td>SFrame (RFC 9605), <code>AES_256_GCM_SHA512_128</code></td><td>our code on aws-lc-rs</td></tr>
+<tr><th scope="row">Files, tracker records, vault</th><td>XChaCha20-Poly1305</td><td>chacha20poly1305</td></tr>
+<tr><th scope="row">Deriving keys</th><td>HKDF with <span class="whole">SHA-256</span> or <span class="whole">SHA-512</span></td><td>hkdf</td></tr>
+<tr><th scope="row">Proofs of a shared secret</th><td><span class="whole">HMAC-SHA-256</span></td><td>hmac</td></tr>
+<tr><th scope="row">Passphrase</th><td>Argon2id, 256 MiB, 3 passes</td><td>argon2</td></tr>
+<tr><th scope="row">Database</th><td>SQLCipher (AES-256)</td><td>SQLCipher through rusqlite</td></tr></tbody></table></div>
+<p><strong>Where it isn&#39;t hybrid.</strong> Inside a group, MLS signs with ML-DSA-44 alone, because the suite is defined that way. An outsider still has to break Ed25519 too, since device certificates and connections are hybrid. A dishonest member who could break ML-DSA could forge another member&#39;s messages. Symmetric encryption and hashes need no post-quantum partner at these key sizes.</p>
+<p><strong>How young it is.</strong> The MLS suite comes from an <a href="https://datatracker.ietf.org/doc/draft-ietf-mls-pq-ciphersuites/">IETF draft</a> that is not a standard yet and can still change. libcrux has version numbers starting with 0.0. Its ML-DSA code had verification bugs before 0.0.9, and we pin 0.0.13.</p>
+<h2 id="identity-and-keys">Identity and keys</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 650" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="The recovery kit leads to the identity key, which certifies a device key, which signs connections, group changes and seats in groups.">
+<title>How keys follow from each other</title>
+<defs><marker id="diagrams-keys-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-keys-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-keys-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-keys-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="650" fill="#E6EFEB"/>
+<rect x="250" y="24" width="460" height="70" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="53.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Recovery kit: 24 words</text>
+<text x="480.0" y="76.1" font-size="16" fill="#152422" text-anchor="middle">32 random bytes, made on the device</text>
+<line x1="480" y1="94" x2="480" y2="132" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-keys-svg-t)"/>
+<text x="496" y="119" font-size="16" fill="#152422">HKDF-SHA-512, two seeds</text>
+<rect x="250" y="134" width="460" height="84" rx="10" fill="#E3B66B"/>
+<text x="480.0" y="158.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Identity key</text>
+<text x="480.0" y="181.6" font-size="16" fill="#152422" text-anchor="middle">Ed25519 + ML-DSA-65</text>
+<text x="480.0" y="204.6" font-size="16" fill="#152422" text-anchor="middle">"this is Deniz", used rarely</text>
+<line x1="480" y1="218" x2="480" y2="256" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-keys-svg-t)"/>
+<text x="496" y="243" font-size="16" fill="#152422">signs the device certificate and the device list</text>
+<rect x="250" y="258" width="460" height="84" rx="10" fill="#E3B66B"/>
+<text x="480.0" y="282.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Device key</text>
+<text x="480.0" y="305.6" font-size="16" fill="#152422" text-anchor="middle">Ed25519 + ML-DSA-44</text>
+<text x="480.0" y="328.6" font-size="16" fill="#152422" text-anchor="middle">random, one for each computer</text>
+<line x1="330" y1="342" x2="170" y2="398" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-keys-svg-t)"/>
+<line x1="480" y1="342" x2="480" y2="398" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-keys-svg-t)"/>
+<line x1="630" y1="342" x2="790" y2="398" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-keys-svg-t)"/>
+<rect x="24" y="400" width="290" height="104" rx="10" fill="#A9BFB8"/>
+<text x="169.0" y="434.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Every connection</text>
+<text x="169.0" y="457.6" font-size="16" fill="#152422" text-anchor="middle">signs a value that is unique</text>
+<text x="169.0" y="480.6" font-size="16" fill="#152422" text-anchor="middle">to that connection</text>
+<rect x="335" y="400" width="290" height="104" rx="10" fill="#A9BFB8"/>
+<text x="480.0" y="434.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Every group change</text>
+<text x="480.0" y="457.6" font-size="16" fill="#152422" text-anchor="middle">signs a record that others</text>
+<text x="480.0" y="480.6" font-size="16" fill="#152422" text-anchor="middle">can check and pass on</text>
+<rect x="646" y="400" width="290" height="104" rx="10" fill="#A9BFB8"/>
+<text x="791.0" y="434.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Every seat in a group</text>
+<text x="791.0" y="457.6" font-size="16" fill="#152422" text-anchor="middle">its ML-DSA-44 half signs</text>
+<text x="791.0" y="480.6" font-size="16" fill="#152422" text-anchor="middle">inside MLS</text>
+<line x1="790" y1="504" x2="790" y2="540" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-keys-svg-t)"/>
+<rect x="524" y="542" width="412" height="84" rx="10" fill="#12302D"/>
+<text x="730.0" y="566.6" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">Group and message keys (MLS)</text>
+<text x="730.0" y="589.6" font-size="16" fill="#EAF1EE" text-anchor="middle">X25519 + ML-KEM-768, then one key</text>
+<text x="730.0" y="612.6" font-size="16" fill="#EAF1EE" text-anchor="middle">for each message, deleted after use</text>
+<rect x="24" y="542" width="470" height="84" rx="10" fill="#FFFFFF" stroke="#4C5E5A" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="259.0" y="566.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Not part of this chain</text>
+<text x="259.0" y="589.6" font-size="16" fill="#152422" text-anchor="middle">each connection end has a temporary key of its</text>
+<text x="259.0" y="612.6" font-size="16" fill="#152422" text-anchor="middle">own, which proves nothing about the person</text>
+</svg><figcaption>The recovery kit leads to the identity key, which certifies a device key, which signs connections, group changes and seats in groups.</figcaption></figure>
+<p><strong>State: built.</strong> Coming back on a new computer works too, with one gap: the owner of a group without moderators can&#39;t come back into it yet.</p>
+<p>There are no accounts. When you start the app for the first time, it makes 32 random bytes. Shown as 24 words from the BIP39 list, they are your <strong>recovery kit</strong>. Once you confirm twice that you saved them, the app removes them from its database and can&#39;t show them again. From them come the two seeds of your <strong>identity key</strong>:</p>
+<pre><code>seed = HKDF-SHA-512(ikm = the 32 bytes, salt = &quot;commapp/v1/identity&quot;, info = &quot;ed25519&quot; or &quot;ml-dsa-65&quot;)
+</code></pre>
+<p>The identity key is only used to approve devices. Each computer makes its own random <strong>device key</strong>, and the identity key signs two things about it: a device certificate, and a numbered list of active and retired devices. Together we call them the device&#39;s <strong>papers</strong>. Whoever checks papers checks all signatures, both kinds, and that the device is on the list.</p>
+<ul>
+<li>Your nickname is only a label. The app tells people apart by the fingerprint of their identity key. Someone not verified whose name looks the same as that of another person the app knows gets a hint, also with letters from another alphabet or with hidden characters.</li>
+<li>Version 1 allows one active device per person. The format already has room for more.</li>
+<li><strong>If you lose the recovery kit and the computer,</strong> the identity is gone. Nobody can reset it.</li>
+<li><strong>If you lose only the computer,</strong> the 24 words make the same identity on a new one. The new list of devices no longer names the old computer. You come back into a group through an invite, once someone who may add people says yes. Then the group gives your place to the new computer, everything by which members find each other is made anew, and open invites end.</li>
+<li><strong>If someone steals the kit,</strong> they and you hold the same key, and mathematics can&#39;t tell you apart. So friends&#39; apps treat every other computer of someone they know as a question. Until the owner or a moderator says yes, it gets no messages and nothing from the group&#39;s history, and every member&#39;s device enforces that. Before you say yes, ask your friend another way. The group sees a note about the new computer.</li>
+<li><strong>Limits:</strong> a moderator who finds a member&#39;s words could say yes to themselves for the group. From version 0.0.7 on, each friend is asked before a new computer gets into their chat for two. A computer whose clock was once set far into the future can block a later return with the words alone. If two device lists contradict each other, friends&#39; apps freeze that person. A freeze is final: the friend needs a new identity and a new invite. That is built for the list of friends, and still open for groups.</li>
+</ul>
+<h3 id="comparing-pictures-with-a-friend">Comparing pictures with a friend</h3>
+<p><strong>State: built.</strong> Two friends can check over a call that nobody stands between them. Each sees seven pictures out of a fixed set of 64 and reads them aloud.</p>
+<ol>
+<li>A sends a hash of a random number.</li>
+<li>B answers with a random number.</li>
+<li>A shows the number behind the hash, and B checks it.</li>
+<li>Both calculate <code>SHA-256(F(&quot;sas&quot;, rA, rB, id of A, id of B))</code> and turn the first 42 bits into pictures.</li>
+</ol>
+<p>Neither side can pick numbers that lead to certain pictures. An attacker in the middle gets one guess in about 4 trillion for each attempt, and there are at most three attempts per friend and day. Friends who aren&#39;t online together can compare a 60-digit number instead.</p>
+<h2 id="how-two-devices-connect">How two devices connect</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 644" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="The caller and the answerer first agree on keys, then both prove a shared secret, and only then show who they are.">
+<title>How two devices prove who they are</title>
+<defs><marker id="diagrams-device-handshake-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-device-handshake-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-device-handshake-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-device-handshake-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="644" fill="#E6EFEB"/>
+<line x1="180" y1="76" x2="180" y2="624" stroke="#152422" stroke-width="2"/>
+<rect x="50" y="20" width="260" height="56" rx="10" fill="#E3B66B"/>
+<text x="180.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Caller</text>
+<line x1="780" y1="76" x2="780" y2="624" stroke="#152422" stroke-width="2"/>
+<rect x="650" y="20" width="260" height="56" rx="10" fill="#E3B66B"/>
+<text x="780.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Answerer</text>
+<rect x="190.0" y="102" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="120" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">1. QUIC with TLS 1.3, X25519MLKEM768 only</text>
+<text x="480.0" y="142" font-size="15" fill="#152422" text-anchor="middle">no older key exchange is offered or accepted</text>
+<line x1="186" y1="156" x2="774" y2="156" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-device-handshake-svg-s)" marker-start="url(#diagrams-device-handshake-svg-s)"/>
+<rect x="150" y="172" width="660" height="38" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="196.2" font-size="15" fill="#152422" text-anchor="middle">Both now hold x: a TLS exporter value, 32 bytes, different every time</text>
+<rect x="190.0" y="224" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="242" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">2. HMAC(shared secret, "caller", x)</text>
+<text x="480.0" y="264" font-size="15" fill="#152422" text-anchor="middle">"I know what your friends know"</text>
+<line x1="186" y1="278" x2="774" y2="278" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-device-handshake-svg-s)"/>
+<rect x="480" y="294" width="440" height="38" rx="10" fill="#E58D80"/>
+<text x="700.0" y="318.2" font-size="15" fill="#152422" text-anchor="middle">Knows none of the secrets: close in silence</text>
+<rect x="190.0" y="346" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="364" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">3. HMAC(shared secret, "answerer", x)</text>
+<text x="480.0" y="386" font-size="15" fill="#152422" text-anchor="middle">"So do I"</text>
+<line x1="774" y1="400" x2="186" y2="400" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-device-handshake-svg-s)"/>
+<rect x="190.0" y="418" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="436" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">4. Papers, and a hybrid signature over role, x and papers</text>
+<text x="480.0" y="458" font-size="15" fill="#152422" text-anchor="middle">both ways: identity, device certificate, device list</text>
+<line x1="186" y1="472" x2="774" y2="472" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-device-handshake-svg-s)" marker-start="url(#diagrams-device-handshake-svg-s)"/>
+<rect x="130" y="488" width="700" height="60" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="512.2" font-size="15" fill="#152422" text-anchor="middle">Both check every signature, Ed25519 and ML-DSA, that the device is active,</text>
+<text x="480.0" y="534.2" font-size="15" fill="#152422" text-anchor="middle">and that this is a person they expect here</text>
+<rect x="190.0" y="562" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="580" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">5. Messages, group changes, files</text>
+<text x="480.0" y="602" font-size="15" fill="#152422" text-anchor="middle">only now</text>
+<line x1="186" y1="616" x2="774" y2="616" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-device-handshake-svg-s)" marker-start="url(#diagrams-device-handshake-svg-s)"/>
+</svg><figcaption>The caller and the answerer first agree on keys, then both prove a shared secret, and only then show who they are.</figcaption></figure>
+<p><strong>State: built.</strong></p>
+<p>Connections use QUIC through the library iroh, with every relay and lookup service of its makers switched off. iroh&#39;s own idea of who is at the other end is a temporary Ed25519 key, so we don&#39;t rely on it. Before anything else is accepted:</p>
+<ol>
+<li>TLS 1.3 with X25519MLKEM768. It is the only key exchange offered or accepted, so there is nothing to fall back to. Early data (0-RTT) isn&#39;t used.</li>
+<li>Both sides take a 32-byte value <code>x</code> from TLS (the exporter, label <code>EXPORTER-commapp-v1</code>). It is different for every connection, so nothing said here can be replayed elsewhere.</li>
+<li>The caller proves that it knows a <strong>shared secret</strong>, from a group or an invite: <code>HMAC-SHA-256(k, F(&quot;peer-hello&quot;, 0x00, x))</code>. The key <code>k</code> is derived from the secret.</li>
+<li>The answering side tries all secrets it knows and always takes the same steps. If none fits, it closes without a word. So the app itself never says that it is there, but the kind of connection can still give a hint.</li>
+<li>It proves the secret back, with role <code>0x01</code>.</li>
+<li>Only now do both send their papers, and a hybrid signature over their role, <code>x</code> and the hash of the papers. Each checks that the other is someone they expect here.</li>
+</ol>
+<p>All steps together may take 15 seconds, and at most 32 callers who have proven nothing are handled at once.</p>
+<p>After that both send 16 random bytes that stand for this start of the app. They tell a second connection apart from one after a restart. A device shows somebody new ones after it has given up the connection to them, so that they take the next one at once.</p>
+<p><strong>Two ends for connections.</strong> For each tracker, a device opens two separate ends, each with its own temporary key. The <em>front</em> knows only the relay there, so nobody it talks to learns your address from it. It serves people who come with an invite, and everyone while &quot;Hide my internet address from friends&quot; is on. The <em>direct</em> end is for members and friends, and through a relay it takes calls only from ends that friends have named. Until a tracker has said whether it passes connections along, the app takes it that it does. If none of your trackers passes connections along, an invite works only on the same network, for example in your home. With &quot;Hide my internet address from friends&quot; on, the app would rather not connect at all than show your address.</p>
+<h2 id="the-tracker">The tracker</h2>
+<p>The tracker is the one part that isn&#39;t on the computers of you and your friends, so it is built to know as little as possible. <strong>State: built,</strong> except where noted. It is running for internal tests. Its readme explains how to host one.</p>
+<h3 id="what-it-does">What it does</h3>
+<ol>
+<li><strong>Noticeboard.</strong> Devices leave short-lived sealed records under labels, and look for others under the same label.</li>
+<li><strong>Address check.</strong> It tells a device which public address and port it has.</li>
+<li><strong>Relay.</strong> When two devices can&#39;t connect directly, it passes their encrypted packets along.</li>
+</ol>
+<p>It never has names, group names, member lists, messages, files or keys of users. It has no accounts and no database.</p>
+<h3 id="its-address">Its address</h3>
+<pre><code>tracker://&lt;host or IP&gt;:&lt;port&gt;/&lt;key fingerprint&gt;/&lt;access code&gt;
+</code></pre>
+<ul>
+<li>The <strong>fingerprint</strong> is a SHA-256 hash of the tracker&#39;s two public keys, Ed25519 and ML-DSA-44. It replaces the certificate authority: an impostor at the same address can&#39;t prove that key.</li>
+<li>The <strong>access code</strong> is 128 random bits made by the tracker program. Nobody can choose a weak one.</li>
+</ul>
+<h3 id="signing-in">Signing in</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 692" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="The app proves the access code without sending it, then the tracker proves its key, then the app can use the noticeboard and the relay.">
+<title>How the app signs in to a tracker</title>
+<defs><marker id="diagrams-tracker-sign-in-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-tracker-sign-in-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-tracker-sign-in-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-tracker-sign-in-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="692" fill="#E6EFEB"/>
+<line x1="180" y1="76" x2="180" y2="672" stroke="#152422" stroke-width="2"/>
+<rect x="50" y="20" width="260" height="56" rx="10" fill="#E3B66B"/>
+<text x="180.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">App</text>
+<line x1="780" y1="76" x2="780" y2="672" stroke="#152422" stroke-width="2"/>
+<rect x="650" y="20" width="260" height="56" rx="10" fill="#A9BFB8"/>
+<text x="780.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Tracker</text>
+<rect x="90" y="100" width="780" height="38" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="124.2" font-size="15" fill="#152422" text-anchor="middle">The saved address holds host, port, key fingerprint and access code</text>
+<rect x="190.0" y="152" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="170" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">1. TLS 1.3, X25519MLKEM768 only</text>
+<text x="480.0" y="192" font-size="15" fill="#152422" text-anchor="middle">the certificate is new at each start and not trusted yet</text>
+<line x1="186" y1="206" x2="774" y2="206" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-sign-in-svg-s)" marker-start="url(#diagrams-tracker-sign-in-svg-s)"/>
+<rect x="190.0" y="224" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="242" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">2. HMAC(access code, x)</text>
+<text x="480.0" y="264" font-size="15" fill="#152422" text-anchor="middle">x is unique to this connection; the code itself is never sent</text>
+<line x1="186" y1="278" x2="774" y2="278" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-sign-in-svg-s)"/>
+<rect x="480" y="294" width="440" height="38" rx="10" fill="#E58D80"/>
+<text x="700.0" y="318.2" font-size="15" fill="#152422" text-anchor="middle">Wrong or missing: an ordinary web page</text>
+<rect x="190.0" y="346" width="580" height="26" fill="#E6EFEB"/>
+<text x="480.0" y="364" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">3. Both public keys, and a hybrid signature over x</text>
+<line x1="774" y1="378" x2="186" y2="378" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-sign-in-svg-s)"/>
+<rect x="90" y="394" width="780" height="60" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="418.2" font-size="15" fill="#152422" text-anchor="middle">The app checks the fingerprint and both signatures. If one is wrong, it stops.</text>
+<text x="480.0" y="440.2" font-size="15" fill="#152422" text-anchor="middle">Then it remembers this TLS certificate for the relay and UDP connections.</text>
+<rect x="190.0" y="468" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="486" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">4. Leave, look up and watch sealed records</text>
+<text x="480.0" y="508" font-size="15" fill="#152422" text-anchor="middle">under labels that change every day</text>
+<line x1="186" y1="522" x2="774" y2="522" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-sign-in-svg-s)" marker-start="url(#diagrams-tracker-sign-in-svg-s)"/>
+<rect x="190.0" y="540" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="558" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">5. A pass for the relay</text>
+<text x="480.0" y="580" font-size="15" fill="#152422" text-anchor="middle">random, works once, for one minute, for one endpoint key</text>
+<line x1="774" y1="594" x2="186" y2="594" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-sign-in-svg-s)"/>
+<rect x="190.0" y="612" width="580" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="630" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">6. Relay connection with that pass</text>
+<text x="480.0" y="652" font-size="15" fill="#152422" text-anchor="middle">carries traffic that is already encrypted between devices</text>
+<line x1="186" y1="666" x2="774" y2="666" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-sign-in-svg-s)" marker-start="url(#diagrams-tracker-sign-in-svg-s)"/>
+</svg><figcaption>The app proves the access code without sending it, then the tracker proves its key, then the app can use the noticeboard and the relay.</figcaption></figure>
+<ol>
+<li>TLS 1.3 with X25519MLKEM768 only. The tracker&#39;s web certificate is one it made itself, and at first the app trusts it for nothing.</li>
+<li>The app asks to switch the connection to the tracker&#39;s protocol, and adds <code>HMAC-SHA-256(access code, F(&quot;tracker-code&quot;, x))</code>. The code itself is never sent, so an impostor can&#39;t collect it. The tracker compares in constant time.</li>
+<li>Only after that does the tracker sign anything. It sends both public keys and a hybrid signature over <code>x</code>. Signing is the expensive step, and this order keeps strangers from causing it.</li>
+<li>The app compares the fingerprint with the one in the address and checks both signatures. If anything is wrong, it stops.</li>
+<li>It then remembers the hash of the TLS certificate for the relay and the address check. Those connections accept only that certificate, and still check the TLS signature made with it.</li>
+</ol>
+<h3 id="what-strangers-see">What strangers see</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Connections come in through a front door. Strangers get a web page, signed-in devices reach the noticeboard, and relay passes lead to the relay.">
+<title>What is inside a tracker</title>
+<defs><marker id="diagrams-tracker-inside-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-tracker-inside-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-tracker-inside-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-tracker-inside-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="600" fill="#E6EFEB"/>
+<rect x="20" y="60" width="170" height="90" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="105.0" y="99.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">TCP 443</text>
+<text x="105.0" y="122.1" font-size="16" fill="#152422" text-anchor="middle">anyone can knock</text>
+<rect x="250" y="40" width="250" height="130" rx="10" fill="#12302D"/>
+<text x="375.0" y="76.1" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">Front door</text>
+<text x="375.0" y="99.1" font-size="16" fill="#EAF1EE" text-anchor="middle">ends TLS, checks the</text>
+<text x="375.0" y="122.1" font-size="16" fill="#EAF1EE" text-anchor="middle">access code or the pass</text>
+<text x="375.0" y="145.1" font-size="16" fill="#EAF1EE" text-anchor="middle">in constant time</text>
+<line x1="192" y1="105" x2="248" y2="105" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-tracker-inside-svg-t)"/>
+<rect x="660" y="20" width="280" height="70" rx="10" fill="#E58D80"/>
+<text x="800.0" y="49.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">An ordinary web page</text>
+<text x="800.0" y="71.2" font-size="15" fill="#152422" text-anchor="middle">for strangers, on every path</text>
+<line x1="502" y1="80" x2="658" y2="58" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-tracker-inside-svg-t)"/>
+<text x="530" y="48" font-size="15" fill="#152422">no proof</text>
+<rect x="660" y="120" width="280" height="130" rx="10" fill="#A9BFB8"/>
+<text x="800.0" y="156.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Signed-in connection</text>
+<text x="800.0" y="179.1" font-size="16" fill="#152422" text-anchor="middle">requests and bytes have</text>
+<text x="800.0" y="202.1" font-size="16" fill="#152422" text-anchor="middle">an allowance per device</text>
+<text x="800.0" y="225.1" font-size="16" fill="#152422" text-anchor="middle">and per address</text>
+<line x1="502" y1="130" x2="658" y2="175" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-inside-svg-s)"/>
+<text x="530" y="180" font-size="15" fill="#152422">code proven</text>
+<rect x="660" y="290" width="280" height="110" rx="10" fill="#12302D"/>
+<text x="800.0" y="327.6" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">Noticeboard, memory only</text>
+<text x="800.0" y="350.6" font-size="16" fill="#EAF1EE" text-anchor="middle">label and sealed record</text>
+<text x="800.0" y="373.6" font-size="16" fill="#EAF1EE" text-anchor="middle">gone after 10 minutes</text>
+<line x1="800" y1="250" x2="800" y2="288" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-inside-svg-s)" marker-start="url(#diagrams-tracker-inside-svg-s)"/>
+<rect x="250" y="290" width="250" height="110" rx="10" fill="#A9BFB8"/>
+<text x="375.0" y="327.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Relay</text>
+<text x="375.0" y="350.6" font-size="16" fill="#152422" text-anchor="middle">passes on sealed packets</text>
+<text x="375.0" y="373.6" font-size="16" fill="#152422" text-anchor="middle">2 Mbit/s for each device</text>
+<line x1="375" y1="170" x2="375" y2="288" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-tracker-inside-svg-s)"/>
+<text x="388" y="235" font-size="15" fill="#152422">relay pass</text>
+<line x1="660" y1="235" x2="502" y2="300" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-tracker-inside-svg-h)"/>
+<text x="545" y="308" font-size="15" fill="#152422">gives passes</text>
+<rect x="20" y="440" width="170" height="90" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="105.0" y="479.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">UDP 443</text>
+<text x="105.0" y="502.1" font-size="16" fill="#152422" text-anchor="middle">looks closed</text>
+<rect x="250" y="440" width="250" height="90" rx="10" fill="#A9BFB8"/>
+<text x="375.0" y="467.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Address check</text>
+<text x="375.0" y="490.6" font-size="16" fill="#152422" text-anchor="middle">"this is your public</text>
+<text x="375.0" y="513.6" font-size="16" fill="#152422" text-anchor="middle">address"</text>
+<line x1="192" y1="485" x2="248" y2="485" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-tracker-inside-svg-t)"/>
+<path d="M942 185H950V485H508" fill="none" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-tracker-inside-svg-h)"/>
+<text x="530" y="474" font-size="15" fill="#152422">opens for signed-in addresses</text>
+<text x="20" y="556" font-size="15" fill="#152422">On disk: settings, its own key, access codes, ticket secret, optional certificate.</text>
+<text x="20" y="580" font-size="15" fill="#152422">Never: a list of people, or a log of addresses.</text>
+</svg><figcaption>Connections come in through a front door. Strangers get a web page, signed-in devices reach the noticeboard, and relay passes lead to the relay.</figcaption></figure>
+<p>Whoever connects without the code gets an ordinary web page, on every path, with nothing that names the app. Hosts can use a page of their own. For these visitors TLS also accepts the older X25519, because a server that refuses it would stand out. Such a connection can never get past the web page, not even with the right code. The UDP port answers only the addresses of devices that are signed in, and for 60 seconds after.</p>
+<p><strong>This narrows a search, it doesn&#39;t stop one.</strong> Trackers that all show the built-in page can be found together, so hosts should use a page and a certificate of their own. Whoever has a tracker&#39;s full address can confirm it. And it doesn&#39;t disguise the traffic: whoever watches the line can tell that this isn&#39;t a browser, and block it.</p>
+<h3 id="labels-and-records">Labels and records</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Two friends calculate the same label from a secret. The tracker sees only the label and a sealed record of fixed size.">
+<title>How friends find each other without the tracker knowing who they are</title>
+<defs><marker id="diagrams-finding-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-finding-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-finding-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-finding-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="560" fill="#E6EFEB"/>
+<rect x="20" y="30" width="270" height="100" rx="10" fill="#E3B66B"/>
+<text x="155.0" y="62.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Deniz's computer</text>
+<text x="155.0" y="85.6" font-size="16" fill="#152422" text-anchor="middle">knows the group's</text>
+<text x="155.0" y="108.6" font-size="16" fill="#152422" text-anchor="middle">finding secret</text>
+<rect x="670" y="30" width="270" height="100" rx="10" fill="#E3B66B"/>
+<text x="805.0" y="62.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Ada's computer</text>
+<text x="805.0" y="85.6" font-size="16" fill="#152422" text-anchor="middle">knows the same</text>
+<text x="805.0" y="108.6" font-size="16" fill="#152422" text-anchor="middle">finding secret</text>
+<rect x="330" y="30" width="300" height="100" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="62.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Both calculate</text>
+<text x="480.0" y="85.6" font-size="16" fill="#152422" text-anchor="middle">HMAC(secret, tracker, day)</text>
+<text x="480.0" y="108.6" font-size="16" fill="#152422" text-anchor="middle">the same label, new each day</text>
+<line x1="292" y1="80" x2="328" y2="80" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-finding-svg-t)"/>
+<line x1="668" y1="80" x2="632" y2="80" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-finding-svg-t)"/>
+<rect x="230" y="220" width="500" height="170" rx="10" fill="#12302D"/>
+<text x="480.0" y="276.1" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">The tracker sees only this</text>
+<text x="480.0" y="299.1" font-size="16" fill="#EAF1EE" text-anchor="middle">label   9f31 c07a 55e2 ...</text>
+<text x="480.0" y="322.1" font-size="16" fill="#EAF1EE" text-anchor="middle">sealed record, always the same size</text>
+<text x="480.0" y="345.1" font-size="16" fill="#EAF1EE" text-anchor="middle">from an IP address, for 10 minutes</text>
+<line x1="150" y1="130" x2="250" y2="218" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-finding-svg-h)"/>
+<text x="30" y="185" font-size="15" fill="#152422">leaves a record</text>
+<line x1="710" y1="218" x2="810" y2="130" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-finding-svg-h)"/>
+<text x="790" y="185" font-size="15" fill="#152422">gets the record</text>
+<rect x="230" y="430" width="500" height="110" rx="10" fill="#FFFFFF" stroke="#1B6B5F" stroke-width="2"/>
+<text x="480.0" y="467.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Inside the sealed record</text>
+<text x="480.0" y="490.6" font-size="16" fill="#152422" text-anchor="middle">a temporary key, a relay, and addresses only when</text>
+<text x="480.0" y="513.6" font-size="16" fill="#152422" text-anchor="middle">safe, signed with the device key</text>
+<line x1="480" y1="392" x2="480" y2="428" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-finding-svg-s)"/>
+<text x="745" y="480" font-size="15" fill="#152422">only those who know</text>
+<text x="745" y="502" font-size="15" fill="#152422">the secret can open it</text>
+</svg><figcaption>Two friends calculate the same label from a secret. The tracker sees only the label and a sealed record of fixed size.</figcaption></figure>
+<pre><code>label  = HMAC-SHA-256(HKDF(secret, F(&quot;label&quot;)), F(&quot;label&quot;, tracker fingerprint, day))
+record = XChaCha20-Poly1305(key = HKDF(secret, F(&quot;record&quot;, tracker fingerprint, day)), aad = label)
+</code></pre>
+<ul>
+<li>The secret comes from the group&#39;s keys. The tracker can&#39;t calculate it, or tell what a label stands for.</li>
+<li>The label changes every day, and is different at every tracker. So old lists can&#39;t be matched by label, and two trackers can&#39;t compare labels. They can still compare IP addresses, and a tracker can follow the same addresses from one day to the next.</li>
+<li>Every sealed record has the same size. Inside are a temporary connection key, the relay in use, and addresses if it is safe to show them, signed with the device key.</li>
+<li>Records live for 10 minutes at most and are renewed every few minutes.</li>
+<li>Only the device that left a record can replace or withdraw it, by showing the random number behind its public id.</li>
+<li><strong>A record is a hint, not proof.</strong> A dishonest tracker can show an old one. The app counts someone as online only after a checked connection.</li>
+</ul>
+<h3 id="messages-of-the-protocol">Messages of the protocol</h3>
+<p>Requests and answers are encoded with <code>postcard</code>, each with its length in front. Protocol version 1 has these requests:</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Request</th><th scope="col">What it does</th></tr></thead><tbody><tr><th scope="row"><code>Info</code></th><td>Time, your public address, limits, whether relaying is on, the tracker&#39;s certificate if it has one</td></tr>
+<tr><th scope="row"><code>Announce</code></th><td>Leaves a sealed record under a label. At most 8 KB and 10 minutes</td></tr>
+<tr><th scope="row"><code>Lookup</code></th><td>Gives the records under a label</td></tr>
+<tr><th scope="row"><code>Watch</code>, <code>Unwatch</code></th><td>Tells a device about new records under a label</td></tr>
+<tr><th scope="row"><code>Withdraw</code></th><td>Removes a record</td></tr>
+<tr><th scope="row"><code>RelayPass</code></th><td>Gives a pass for one relay connection</td></tr>
+<tr><th scope="row"><code>Load</code>, <code>Ticket</code></th><td>How full the tracker is, and the ticket of the day</td></tr>
+<tr><th scope="row"><code>Ping</code></th><td>Keeps the connection open</td></tr></tbody></table></div>
+<h3 id="relaying">Relaying</h3>
+<p>Our plans assume that three in ten pairs of home networks need a relay, so relaying is a normal part of the system. Nobody has measured that for this app. The tracker uses iroh&#39;s relay as a library behind its own front door. None of that library&#39;s web pages, metrics or logs are used.</p>
+<ul>
+<li>A <strong>relay pass</strong> is random, works once, for one minute, and only for the device whose temporary key it names.</li>
+<li>What passes through is encrypted twice: between the two devices, and to the relay.</li>
+<li>By default each device may send 2 Mbit/s and all together 20 Mbit/s. The host can change both or switch relaying off.</li>
+<li><strong>Over TCP, a lost packet holds up all that come after it.</strong> So version 0.0.7 adds a relay over UDP. If a round trip between the two over the tracker takes 100 ms or longer, and no friend can pass the call on, the call can go over UDP through the same tracker. TCP stays as the spare. Both apps and the tracker need the newer version, and it isn&#39;t there for whoever hides their address.</li>
+<li><strong>Measured with the real app and tracker,</strong> but only on imitated lines and once for 100 seconds each, not between homes: with 100 ms round trip to the tracker for each of the two and 2% loss on each half of the way, 28% of the voice was lost or too late over TCP, and 4% over UDP. Without loss it was 0.3% and none.</li>
+</ul>
+<h3 id="limits-against-overload">Limits against overload</h3>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">What</th><th scope="col">For one device</th><th scope="col">For one address</th><th scope="col">In all</th></tr></thead><tbody><tr><th scope="row">Connections that haven&#39;t signed in</th><td></td><td>320, and 512 for one IPv6 /48</td><td>1,024</td></tr>
+<tr><th scope="row">New connections</th><td></td><td>640 at once, then 13 a second. Four times that for one IPv6 /48</td><td></td></tr>
+<tr><th scope="row">Signed-in connections</th><td></td><td>192, so about 64 devices</td><td>4,096</td></tr>
+<tr><th scope="row">Labels being watched</th><td>1,000</td><td>8,000</td><td>100,000</td></tr>
+<tr><th scope="row">Records</th><td>2 for each label</td><td>50 for each label, 2,000 in all. Four times that for one IPv6 /48</td><td>20,000</td></tr>
+<tr><th scope="row">Data sent for lookups and changes</th><td>8 MB, then 64 KB/s</td><td>64 MB, then 512 KB/s</td><td></td></tr>
+<tr><th scope="row">Unused relay passes</th><td>8</td><td>512</td><td>20,000</td></tr></tbody></table></div>
+<p>&quot;Address&quot; means one IPv4 address or one IPv6 /56. When places for strangers run out, the oldest connection of whoever holds the most is closed, counted first for each IPv4 address or IPv6 /48, so that many silent connections can&#39;t lock others out. A label works the same way: when it is full, a record of the address with the most makes room, first one whose device is gone.</p>
+<p><strong>When a tracker fills up,</strong> a quarter of the places is kept for devices that were there before. To recognise them without keeping a list, the tracker gives a <strong>ticket of the day</strong> to every device that has been signed in for 10 minutes:</p>
+<pre><code>ticket = HMAC-SHA-256(ticket secret, F(&quot;ticket&quot;, tracker fingerprint, day))
+</code></pre>
+<p>It is the same for everyone on that day, so it says &quot;I was here then&quot; and not who. It is valid for 7 days. A dishonest tracker could still hand out marked tickets, to know someone again. So, from version 0.0.7 on, friends in a group tell each other over their own connections what they got that day, without naming the tracker. The app shows a ticket only if somebody else has the same one, and only after the tracker has said that it is full. If two differ, it throws away the tickets of that tracker, takes no new ones for a week, and tells you. Older versions don&#39;t use tickets.</p>
+<h3 id="measured">Measured</h3>
+<p>One tracker and the program that loads it shared a machine with 4 cores, without a real internet line in between:</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Test</th><th scope="col">Result</th></tr></thead><tbody><tr><th scope="row">15,000 devices signed in, 5 groups each</th><td>313 MB of memory</td></tr>
+<tr><th scope="row">Relaying 300 fast streams, with the limits raised</th><td>576 Mbit/s with 1.2 cores, nothing lost</td></tr>
+<tr><th scope="row">6,000 new silent connections a second, from thousands of addresses</th><td>30 of 30 honest sign-ins worked</td></tr>
+<tr><th scope="row">Every limit full, every device asking for the largest answer and not reading it</th><td>416 to 421 MB of memory</td></tr></tbody></table></div>
+<p>The silent connections were tried with a sign-in on the same machine, which takes about 2 ms. For someone far away it takes longer, and by our calculation about 3,400 silent connections a second from over a thousand addresses could still keep them out. Only protection at the hosting company helps against that.</p>
+<h3 id="who-runs-a-tracker">Who runs a tracker</h3>
+<p>A tracker can carry a certificate that says who operates it, signed with a separate key that never touches a server. It lasts at most 90 days and names the tracker&#39;s fingerprint, so a copy is useless on another tracker. Trackers without one work just as well.</p>
+<p>A host can also keep the tracker&#39;s <strong>main key</strong> off the server, for example on a key server. The address then names that key, and the server gets one of its own that counts for at most 90 days. Whoever steals it can pose as the tracker only until then, and the address stays the same. The readme shows how. The project&#39;s own tracker doesn&#39;t work that way yet.</p>
+<p><strong>It proves who runs the tracker, not how it behaves.</strong> Nobody outside can check which program a server really runs, or whether a firewall in front of it keeps records. That is true for the project&#39;s own tracker too. The app for the public will offer that one, but never choose it for you.</p>
+<p><strong>Test versions are different.</strong> They can hold the address of a test tracker by the project, switched on for new people and marked &quot;Only for development&quot;. The app contacts nobody before you press Connect, and you can remove the tracker. Its certificate comes from a key that may vouch only for tests, and an app for the public can&#39;t be built with that key or that address in it.</p>
+<h3 id="what-is-on-its-disk">What is on its disk</h3>
+<p>Settings, its own key, access codes, the ticket secret, and the certificate if there is one. Records and addresses are in memory only. The program writes no IP address and no access code to its log at any setting. It needs no outgoing connections. The included service file for Linux runs it under an account of its own, without rights to change its files, with memory limited to 512 MB and memory dumps switched off.</p>
+<h3 id="on-your-own-computer">On your own computer</h3>
+<p>If no tracker is there, your own computer can be one for your friends, from version 0.0.8 on, with Linux or Windows. It is an experiment, off until you set it up, and offered only where the system can lock the program in.</p>
+<ul>
+<li><strong>What friends learn:</strong> your home&#39;s internet address, and that a tracker runs there. The app says so before you switch it on. An invite carries the address only if none of your other trackers passes connections on, because otherwise somebody might not be able to join. Someone who isn&#39;t a friend and finds the port sees what they see at any <a href="#what-strangers-see">other tracker</a>.</li>
+<li><strong>What it can do:</strong> the program that talks to visitors has none of your files, no network and no other programs. On Windows, someone who took it over could still read Windows&#39; own files and the installed programs. The app holds the connections for it and passes on nothing but their bytes. The program tests its own lock first, and without it nothing opens.</li>
+<li><strong>The port:</strong> the app asks your router to open one port, and to close it by itself if the app disappears. If the router doesn&#39;t do that, the app shows how to open the port by hand, and later reminds you to close it.</li>
+<li><strong>On Windows,</strong> the firewall needs a rule for that port. Windows itself asks you for an administrator&#39;s yes. When you switch the tracker off, Windows asks once more, and the rule goes. Uninstalling the app removes it too. If the app finds another rule that blocks it, the page says so. It never changes rules that aren&#39;t its own.</li>
+<li><strong>When it runs:</strong> only while the app is open, and only in the network where you switched it on. It goes off after 14 days without a friend, and when you hide your address.</li>
+<li><strong>Limits:</strong> if your provider shares one address between several homes, friends can&#39;t reach it. Your computer has to be on. It hasn&#39;t been tried with a real router yet, nor with friends over the internet.</li>
+</ul>
+<h2 id="how-friends-find-each-other">How friends find each other</h2>
+<p><strong>State: built.</strong> The order matters, because someone who was removed shouldn&#39;t learn new addresses:</p>
+<ol>
+<li>All members of a group share a <strong>finding secret</strong>, taken from the group&#39;s keys with the MLS exporter. After every removal there is a new one.</li>
+<li>A device that comes online first only looks, for 8 seconds, without leaving a record.</li>
+<li>If nobody answers, it leaves a record that names only a relay and no address. Without this, friends who start at the same moment would never meet.</li>
+<li>Once two other members are connected, it shows its addresses, and connections become direct where possible. Without any relay it shows them earlier, because there is no other way to be found.</li>
+<li>Friends in groups of up to 10 also get a chat of two, with a secret of its own. Through it they find each other as long as they share a group. After that only if you have used the chat yourself, and then only through a relay, without your address.</li>
+<li>In larger groups, two who have met share a random secret for the two of them, until they share no group any more. With it, whoever was away while someone was removed finds the others again. The removed person doesn&#39;t know it.</li>
+<li>From version 0.0.7 on, the app looks at who is connected whenever a group changes. Whoever shares no group or chat with you any more hears of the change, and the connection ends, after 10 seconds at the latest. If they haven&#39;t confirmed that by then, they may come back for it, at most three times. Your app then forgets where they were and doesn&#39;t call them.</li>
+</ol>
+<p><strong>Without any tracker,</strong> friends who are connected directly stay connected. Those who need a tracker&#39;s relay lose each other until they share another one.</p>
+<p><strong>When a direct line doesn&#39;t come about</strong> for 30 seconds, the app asks the router at home to open a UDP port, with NAT-PMP or UPnP. It does so only if the router&#39;s outside address is the one a tracker sees, for an hour at a time, and closes the port when you quit. When it starts, it asks the router once whether it could do that, which opens nothing. With UPnP that question goes to every device at home, without the app&#39;s name, and only the router&#39;s answer counts. You can switch all of that off, or enter a port you opened yourself. Calls to that port from addresses that no friend has named are dropped. On Windows, the installer adds one firewall rule from version 0.0.7 on, so that friends can reach the app over UDP. Uninstalling removes it. A scan can still tell that something there speaks QUIC, the protocol under HTTP/3, but not which app.</p>
+<p><strong>If two friends in a call still have no direct line,</strong> a third can pass their call on in place of the tracker. That friend must share the group with both, have a direct line to both, and have switched it on, because it is off for everyone at first. Their computer must also be reachable for both: through a router that opens ports for programs, with a public address, or in the same home. It is used only while both are in the same voice room, and only if it is about as quick as the tracker. The app then shows &quot;through&quot; and the friend&#39;s name, never &quot;direct&quot;. You can also switch off that others pass your calls on, and nobody who hides their address takes part.</p>
+<ul>
+<li><strong>What the friend in between sees:</strong> that these two are connected, when, and how much is sent. From that they can tell when one of the two talks or shares a screen, even if they aren&#39;t in the call themselves. A shared screen, and files the two send each other, go the same way while the call does. The friend knows both internet addresses already. They can&#39;t hear or change anything, because the two keep the connection they have, with its keys. They could delay or drop packets, like any router on the way.</li>
+<li><strong>What it costs them:</strong> at most 2 Mbit/s in each direction for all pairs together, three pairs at a time. It gets less when their own line is full. Their router may open a port for each pair while it lasts.</li>
+<li><strong>Against misuse:</strong> packets go only to an address that has answered a challenge with a secret made for that side. So a member can&#39;t aim the traffic at someone else.</li>
+<li><strong>When it ends:</strong> if the friend stops, or is blocked or removed, the call goes back to the tracker. In simulated homes that took about 2 to 3 seconds. If the way gets much slower than the tracker or loses packets, it goes back too, after about 10 seconds. None of this has been tried between real homes yet.</li>
+<li><strong>What others can notice:</strong> for a few seconds at the beginning, other friends you are connected with can tell that you are starting to use such a way, but not with whom.</li>
+</ul>
+<h3 id="invites">Invites</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 664" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="A newcomer finds the inviter through a tracker, connects through a relay, proves the invite, and is added by a signed change.">
+<title>How an invite lets someone into a group</title>
+<defs><marker id="diagrams-joining-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-joining-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-joining-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-joining-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="664" fill="#E6EFEB"/>
+<line x1="150" y1="76" x2="150" y2="644" stroke="#152422" stroke-width="2"/>
+<rect x="20" y="20" width="260" height="56" rx="10" fill="#E3B66B"/>
+<text x="150.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Newcomer</text>
+<line x1="480" y1="76" x2="480" y2="644" stroke="#152422" stroke-width="2"/>
+<rect x="350" y="20" width="260" height="56" rx="10" fill="#A9BFB8"/>
+<text x="480.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Tracker</text>
+<line x1="810" y1="76" x2="810" y2="644" stroke="#152422" stroke-width="2"/>
+<rect x="680" y="20" width="260" height="56" rx="10" fill="#E3B66B"/>
+<text x="810.0" y="53.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Owner or moderator</text>
+<rect x="90" y="100" width="780" height="38" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="124.2" font-size="15" fill="#152422" text-anchor="middle">The invite holds a random secret, the group's id, trackers and an end date</text>
+<rect x="490.0" y="152" width="310" height="48" fill="#E6EFEB"/>
+<text x="645.0" y="170" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">1. Sealed record</text>
+<text x="645.0" y="192" font-size="15" fill="#152422" text-anchor="middle">under the invite's label</text>
+<line x1="804" y1="206" x2="486" y2="206" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-joining-svg-h)"/>
+<rect x="160.0" y="224" width="310" height="48" fill="#E6EFEB"/>
+<text x="315.0" y="242" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">2. Looks up the label</text>
+<text x="315.0" y="264" font-size="15" fill="#152422" text-anchor="middle">sees a sealed record</text>
+<line x1="156" y1="278" x2="474" y2="278" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-joining-svg-h)"/>
+<rect x="160.0" y="296" width="640" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="314" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">3. Connects through the relay and proves the invite</text>
+<text x="480.0" y="336" font-size="15" fill="#152422" text-anchor="middle">neither learns the other's address from the app yet</text>
+<line x1="156" y1="350" x2="804" y2="350" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-joining-svg-s)" marker-start="url(#diagrams-joining-svg-s)"/>
+<rect x="480" y="366" width="440" height="60" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="700.0" y="390.2" font-size="15" fill="#152422" text-anchor="middle">Works once by default. A reusable invite</text>
+<text x="700.0" y="412.2" font-size="15" fill="#152422" text-anchor="middle">needs a click for each person</text>
+<rect x="160.0" y="440" width="640" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="458" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">4. Signed request with a fresh key package</text>
+<text x="480.0" y="480" font-size="15" fill="#152422" text-anchor="middle">sealed for this one use</text>
+<line x1="156" y1="494" x2="804" y2="494" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-joining-svg-s)"/>
+<rect x="160.0" y="512" width="640" height="48" fill="#E6EFEB"/>
+<text x="480.0" y="530" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">5. Signed change, commit and welcome</text>
+<text x="480.0" y="552" font-size="15" fill="#152422" text-anchor="middle">every member gets the same change and checks it</text>
+<line x1="804" y1="566" x2="156" y2="566" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-joining-svg-s)"/>
+<rect x="30" y="582" width="900" height="60" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="606.2" font-size="15" fill="#152422" text-anchor="middle">The newcomer checks the group id from the invite, and the papers of every member.</text>
+<text x="480.0" y="628.2" font-size="15" fill="#152422" text-anchor="middle">It can read messages from now on, and none from before.</text>
+</svg><figcaption>A newcomer finds the inviter through a tracker, connects through a relay, proves the invite, and is added by a signed change.</figcaption></figure>
+<p>An invite is a line of text that starts with <code>ratatosk://join/</code>. It holds a random 256-bit secret, the group&#39;s id, an end date and up to five trackers. It holds no group key, and not the secret by which members find each other.</p>
+<ul>
+<li>The group&#39;s id is the hash of its first signed change. So whoever answers can only let you into that very group, and a tracker can&#39;t put another in its place.</li>
+<li>By default an invite works once and lets the person in without a question. A reusable one needs a yes from an owner or moderator for each person.</li>
+<li>If none of your trackers passes connections along, an invite never names an internet address, and works only on your own network. Whoever has the invite and is on that network can then still learn your internet address, which is usually the same as theirs.</li>
+<li><strong>Whoever has the text first can use it.</strong> The group sees who joined. Send invites somewhere private.</li>
+</ul>
+<h2 id="groups">Groups</h2>
+<p><strong>State: built.</strong> groups.md lists every choice in the code. Direct chats are groups of two.</p>
+<p>A group is encrypted with <strong>MLS</strong>, a standard for group messaging. Every member sits in a tree of keys. Each change of the group leads to new keys, which a removed member can&#39;t calculate. All handshake messages are encrypted too. A group can have at most 50 members.</p>
+<h3 id="changes-without-a-server">Changes without a server</h3>
+<p>MLS expects that somebody puts all changes in one order. Normally a server does. We have none, so this is the hardest and most unusual part of the design, and the one that most needs outside eyes.</p>
+<p>Every change comes in two parts: the MLS commit, and a <strong>signed record</strong> in our own format that says who does what, on top of which earlier change. A device applies a change only if the two match exactly. The MLS group also holds a hash of the whole group as the records describe it (members, roles, settings), and a device refuses anything that leads to another hash. So a record alone never gives anyone a role or a place.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Rule</th><th scope="col">Why</th></tr></thead><tbody><tr><th scope="row">One owner, any number of moderators, members</th><td>The owner can remove anyone, moderators only members</td></tr>
+<tr><th scope="row">Deleting a channel or voice room takes the votes of more than half of the owner and moderators</th><td>One person alone shouldn&#39;t wipe what everyone wrote. <strong>The apps keep to this, the group&#39;s rules don&#39;t enforce it:</strong> a moderator with a changed app can make a room disappear alone. The messages are then hidden, but not wiped</td></tr>
+<tr><th scope="row">Every device checks whether the author of a change had the right to it</th><td>There is nobody else to check</td></tr>
+<tr><th scope="row">A device confirms at most one change on top of each earlier one, and saves that before saying so</th><td>Two rival changes can&#39;t both get a majority of honest devices</td></tr>
+<tr><th scope="row">Removal beats promotion, and valid removals from both halves count</th><td>A removed person must not come back through a split</td></tr>
+<tr><th scope="row">Being let back in needs a fresh signed request from that device</th><td>Nobody can push others out of their keys again and again</td></tr></tbody></table></div>
+<h3 id="when-a-group-splits">When a group splits</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="A group makes different changes in two halves. All devices pick the same winner and one repair joins them again.">
+<title>What happens when a group changes in two halves</title>
+<defs><marker id="diagrams-group-split-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-group-split-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-group-split-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-group-split-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="560" fill="#E6EFEB"/>
+<circle cx="70" cy="230" r="26" fill="#12302D"/>
+<text x="70" y="236" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">1</text>
+<circle cx="190" cy="230" r="26" fill="#12302D"/>
+<text x="190" y="236" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">2</text>
+<text x="190" y="280" font-size="15" fill="#152422" text-anchor="middle">both halves</text>
+<text x="190" y="300" font-size="15" fill="#152422" text-anchor="middle">have these</text>
+<line x1="98" y1="230" x2="162" y2="230" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-group-split-svg-t)"/>
+<circle cx="350" cy="110" r="26" fill="#E3B66B"/>
+<text x="350" y="116" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">3a</text>
+<text x="350" y="70" font-size="15" fill="#152422" text-anchor="middle">Ada removes Marco</text>
+<circle cx="510" cy="110" r="26" fill="#E3B66B"/>
+<text x="510" y="116" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">4a</text>
+<text x="510" y="70" font-size="15" fill="#152422" text-anchor="middle">Kaan gets new keys</text>
+<circle cx="350" cy="350" r="26" fill="#A9BFB8"/>
+<text x="350" y="356" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">3b</text>
+<text x="350" y="400" font-size="15" fill="#152422" text-anchor="middle">Bo invites Lin</text>
+<line x1="212" y1="212" x2="326" y2="126" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-group-split-svg-t)"/>
+<line x1="212" y1="248" x2="326" y2="334" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-group-split-svg-t)"/>
+<line x1="378" y1="110" x2="482" y2="110" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-group-split-svg-t)"/>
+<rect x="620" y="60" width="320" height="100" rx="10" fill="#FFFFFF" stroke="#1B6B5F" stroke-width="2"/>
+<text x="780.0" y="92.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">This half wins</text>
+<text x="780.0" y="115.6" font-size="16" fill="#152422" text-anchor="middle">settled change first, then rank,</text>
+<text x="780.0" y="138.6" font-size="16" fill="#152422" text-anchor="middle">then the lower hash</text>
+<line x1="538" y1="110" x2="618" y2="110" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-group-split-svg-s)"/>
+<rect x="470" y="300" width="250" height="100" rx="10" fill="#FFFFFF" stroke="#4C5E5A" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="595.0" y="332.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">This half gives way</text>
+<text x="595.0" y="355.6" font-size="16" fill="#152422" text-anchor="middle">its messages are sent</text>
+<text x="595.0" y="378.6" font-size="16" fill="#152422" text-anchor="middle">again by the app</text>
+<line x1="378" y1="350" x2="468" y2="350" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-group-split-svg-t)"/>
+<rect x="760" y="300" width="180" height="100" rx="10" fill="#12302D"/>
+<text x="850.0" y="332.6" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">Repair</text>
+<text x="850.0" y="355.6" font-size="16" fill="#EAF1EE" text-anchor="middle">one change that</text>
+<text x="850.0" y="378.6" font-size="16" fill="#EAF1EE" text-anchor="middle">joins them again</text>
+<line x1="850" y1="162" x2="850" y2="298" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-group-split-svg-s)"/>
+<line x1="722" y1="350" x2="758" y2="350" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-group-split-svg-t)"/>
+<rect x="20" y="440" width="920" height="96" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="470.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Every device works out the same result from the signed records</text>
+<text x="480.0" y="493.6" font-size="16" fill="#152422" text-anchor="middle">Marco stays removed, whichever half did it. Lin is added again if Bo still had the right.</text>
+<text x="480.0" y="516.6" font-size="16" fill="#152422" text-anchor="middle">Whoever makes the repair has no say in what it does: others refuse it if it differs.</text>
+</svg><figcaption>A group makes different changes in two halves. All devices pick the same winner and one repair joins them again.</figcaption></figure>
+<p>If two halves of a group make different changes while apart, their devices compare the signed records at the first point where they differ. A change that more than half of the devices confirmed wins. Otherwise the author&#39;s higher rank decides, and then the lower hash. Someone in the winning half makes a <strong>repair</strong>, one change that lets the others back in and carries out the valid changes of the losing half. Every device works out by itself what the repair has to contain, and refuses it if it differs. Messages from the losing half are sent again.</p>
+<p><strong>What was tested:</strong> a simulation of 60 days, and thousands of random histories with real keys and simulated connections, also with members who lie. In one run, 199 of 200 histories ended in one group. The cause was corrected, and after that it was 200 of 200, half of them with members who lie. Since then the histories also contain people who lose their computer and come back with a new one.</p>
+<p><strong>What was not:</strong> groups of 15 or more real devices, wrong clocks over long times, and real connections.</p>
+<p><strong>Known limits:</strong></p>
+<ul>
+<li>A member who hasn&#39;t heard of a removal can still send to the old group, and the removed person can read that.</li>
+<li>If someone <strong>copies</strong> a device&#39;s data, the copy is shut out only when the device&#39;s keys are refreshed, normally within a week or two. If the copy is used actively, the device has to be removed.</li>
+<li>If the <strong>computer itself</strong> is stolen, it stays a member of your groups until friends let you in with a new one, or remove you. After that it can no longer find the others or speak for you.</li>
+<li>Signed records are kept for good today. The plan is to drop them after 30 days. On a seized and unlocked computer they prove who added or removed whom, but never what was said.</li>
+</ul>
+<h2 id="messages-history-and-files">Messages, history and files</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="A message lies inside group encryption, inside the connection between two devices, and inside the relay connection if there is one.">
+<title>The layers around a message, and who can open each</title>
+<defs><marker id="diagrams-layers-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-layers-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-layers-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-layers-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="470" fill="#E6EFEB"/>
+<rect x="20" y="20" width="640" height="430" rx="10" fill="#A9BFB8"/>
+<text x="340.0" y="240.6" font-size="16" fill="#152422" text-anchor="middle"></text>
+<text x="44" y="52" font-size="16" fill="#152422" font-weight="600">Relay connection: TLS 1.3, X25519MLKEM768</text>
+<text x="44" y="74" font-size="15" fill="#152422">only when a direct connection fails</text>
+<rect x="50" y="95" width="580" height="335" rx="10" fill="#E3B66B"/>
+<text x="340.0" y="268.1" font-size="16" fill="#152422" text-anchor="middle"></text>
+<text x="74" y="127" font-size="16" fill="#152422" font-weight="600">Connection between two devices: QUIC, TLS 1.3</text>
+<text x="74" y="149" font-size="15" fill="#152422">X25519MLKEM768, both people checked</text>
+<rect x="80" y="170" width="520" height="240" rx="10" fill="#12302D"/>
+<text x="340.0" y="295.6" font-size="16" fill="#EAF1EE" text-anchor="middle"></text>
+<text x="104" y="202" font-size="16" fill="#EAF1EE" font-weight="600">Group encryption: MLS</text>
+<text x="104" y="224" font-size="15" fill="#EAF1EE">X25519 + ML-KEM-768, ChaCha20-Poly1305, ML-DSA-44</text>
+<rect x="110" y="248" width="460" height="142" rx="10" fill="#FFFFFF"/>
+<text x="340.0" y="290.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">What Deniz wrote</text>
+<text x="340.0" y="313.1" font-size="16" fill="#152422" text-anchor="middle">padded, so its length says little</text>
+<text x="340.0" y="336.1" font-size="16" fill="#152422" text-anchor="middle">a file's key travels in here,</text>
+<text x="340.0" y="359.1" font-size="16" fill="#152422" text-anchor="middle">the file itself is encrypted with that key</text>
+<rect x="690" y="40" width="250" height="72" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="815.0" y="70.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Tracker or relay</text>
+<text x="815.0" y="92.2" font-size="15" fill="#152422" text-anchor="middle">opens the outer layer only</text>
+<rect x="690" y="128" width="250" height="72" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="815.0" y="158.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Each friend's computer</text>
+<text x="815.0" y="180.2" font-size="15" fill="#152422" text-anchor="middle">opens the connection</text>
+<rect x="690" y="216" width="250" height="72" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="815.0" y="246.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Members of the group</text>
+<text x="815.0" y="268.2" font-size="15" fill="#152422" text-anchor="middle">open the message</text>
+<rect x="690" y="304" width="250" height="72" rx="10" fill="#FFFFFF" stroke="#B4483A" stroke-width="2"/>
+<text x="815.0" y="334.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Internet provider</text>
+<text x="815.0" y="356.2" font-size="15" fill="#152422" text-anchor="middle">opens nothing</text>
+</svg><figcaption>A message lies inside group encryption, inside the connection between two devices, and inside the relay connection if there is one.</figcaption></figure>
+<p><strong>State: built.</strong></p>
+<p><strong>Messages.</strong></p>
+<ul>
+<li>A message is padded to 256 bytes, or the next power of two, and sealed once with MLS. A key is used for one message and then deleted.</li>
+<li>The new state of the keys and the sealed message are saved in <strong>one</strong> database transaction before anything is sent. Otherwise a crash could make the app use a key twice.</li>
+<li>Members&#39; devices keep sealed messages and pass them to those who were away. If the keys have moved on, someone passes on the text itself, and the app marks it &quot;passed on by&quot;. Such a copy can be invented by a dishonest member. The author&#39;s device compares the words, and denies them if they differ.</li>
+<li>The order goes by a number in each message, but never by one that is ahead of the clock. So nobody can put a message at the end for good.</li>
+<li>After checking, the text is stored without the signature, so that a seized computer holds no lasting proof of who wrote what. A dishonest member could keep one, so we don&#39;t promise that messages can be denied.</li>
+<li>Only the author can edit or delete a message. Deleting asks every device to wipe it. A changed app could keep it.</li>
+</ul>
+<p><strong>Files.</strong> Every file gets a random 32-byte key and is encrypted in pieces of 64 KiB with XChaCha20-Poly1305. The nonce holds the number of the piece and whether it is the last, so pieces can&#39;t be swapped or cut off unnoticed. The file&#39;s name is the hash of the <em>encrypted</em> bytes, so nobody can test whether you have a certain known file. The key travels inside the message. Files are sent to the devices of members, for the group they belong to. This holds up to 100 MB. Larger files are described <a href="#files-over-100-mb">below</a>.</p>
+<p><strong>Pictures and clips up to 100 MB</strong> go through a separate program, before sending and again before showing. Pictures and ordinary GIFs are taken apart and written anew. Clips and moving WebP pictures keep their encoded frames, and everything that isn&#39;t known to be needed for playing is blanked. That removes places, device names and comments where the app finds them, but not all of them. Some kinds of films and raw photos can&#39;t be cleaned. From version 0.0.7 on, the app asks before it sends one. This program locks itself in before it reads the first byte, on Linux from version 0.0.7 on and on Windows from version 0.0.8 on: none of your files, no network, no other programs.</p>
+<p>A clip plays only after you click it. Two players share the work:</p>
+<ul>
+<li><strong>Our own player</strong>, a program without keys that is started anew for each clip. On Linux it plays every clip, and on Windows and macOS those over 100 MB. It never learns the file&#39;s name or place, and gets the file in small parts from the app. It locks itself in before it reads the first byte, on Linux and, from version 0.0.8 on, on Windows: none of your files, no network, no other programs. On macOS that lock isn&#39;t built yet.</li>
+<li><strong>The web view&#39;s player</strong>, only on Windows and macOS, for the common formats up to 100 MB, and only from the cleaned copy. <strong>A limit today:</strong> that web view also shows the interface, so a flaw in the player could reach what the interface can read, your chats included.</li>
+</ul>
+<p>Everything else is a file to save. Before the public release, every clip should open in a locked-in program, or the web view should be locked in.</p>
+<h3 id="files-over-100-mb">Files over 100 MB</h3>
+<p><strong>State: built, from version 0.0.5 on.</strong> There is no limit in practice. Four things differ from smaller files:</p>
+<ul>
+<li><strong>They go exactly as they are.</strong> The program that cleans pictures and clips takes 100 MB at most, so the place, the time and the device stay in a large video. The app knows videos and pictures by their first bytes or the ending of the name, and asks each time before it sends one. A kind that it doesn&#39;t know goes without a question.</li>
+<li><strong>You are asked first.</strong> The message shows the name and the size. Nothing else is sent until you accept and choose where to save it. If you say no, the app doesn&#39;t tell the sender, who can still guess it.</li>
+<li><strong>They need a direct connection.</strong> They never go through a tracker, because its relay is meant for voice. We estimate that about 3 in 10 pairs of people can&#39;t connect directly, and nobody can with &quot;Hide my internet address from friends&quot; on. The app then says that it is waiting.</li>
+<li><strong>The saved file isn&#39;t encrypted by the app.</strong> It lies where you put it, like any download.</li>
+</ul>
+<p>On the way they are encrypted like every other file. The app also has a SHA-256 for each encrypted block of 4 MiB, and checks it before it opens or saves the block. The one who sends compares each block too, so if the original was changed in between, it isn&#39;t sent. While their app is open, everyone in the group who has the whole file also gives it to other members, over their own internet line, unless they switch that off for the file. Large files give way to voice, and go on after a lost connection or a restart.</p>
+<p><strong>What others can see:</strong> whoever gives you a file sees how far you are, and the app of whoever gives a file keeps the names of those who got it from there until it is closed. Members who want the file too can find out that you have it, unless you switched giving off. Whoever watches the network sees that much is sent, and about how much.</p>
+<h3 id="profiles">Profiles</h3>
+<p><strong>State: built.</strong> You can show friends a picture, a banner and up to 300 characters. From version 0.0.5 on there are also a colour, a banner that the app draws, a status of one line, and up to five games that you type yourself. Version 0.0.6 adds a look for your profile, a background picture, up to three pinned pictures, a small shelf and six short lines.</p>
+<ul>
+<li>Your app sends the profile straight to the devices of people who share a group or an opened chat of two with you, over the encrypted connection. It isn&#39;t part of a group&#39;s history, and nobody passes it on. So a friend sees it once you have both been online together. A relay in between can&#39;t read it.</li>
+<li>The picture is made anew before it is sent and again before it is shown, which removes places and device names. Only still pictures of at most 1 MB count.</li>
+<li>The colour and the drawn banner are sent as numbers, so nothing is fetched from anywhere. The app doesn&#39;t look for games on your computer. Which games you share with a friend is worked out on your own computer.</li>
+<li>The look of a profile is a choice of numbers for things that the app draws itself, and at most one picture. It is never code, a font or an address, so a look from a stranger can do nothing that the app doesn&#39;t know. You can switch the looks of others off, for one friend or for all.</li>
+<li>People you blocked get nothing. When two people share no group any more, each app deletes the other&#39;s profile. <strong>A changed app could keep it,</strong> and anyone who has seen it may have made a copy.</li>
+<li><strong>A picture proves nothing,</strong> because anyone can copy one. Where the app asks you to compare or to trust, it doesn&#39;t show it.</li>
+</ul>
+<h3 id="designs-of-groups-and-game-nights">Designs of groups and game nights</h3>
+<p><strong>State: built for version 0.0.8.</strong></p>
+<p><strong>A design</strong> is how a group looks to everyone in it: a picture, a banner, colours, signs and an order for the rooms, and a few words. The owner and the moderators change it.</p>
+<ul>
+<li>It is only numbers for things that the app draws, short plain text and pictures. The pictures are made anew before they are shown, like those of a <a href="#profiles">profile</a>.</li>
+<li><strong>It can&#39;t hide a room.</strong> Rooms that it doesn&#39;t name stand at the end. A group&#39;s look changes at most once in five seconds, so nobody can let it flash.</li>
+<li>It goes only to members. You can switch designs off, for one group or for all. Versions before 0.0.8 don&#39;t show them.</li>
+<li><strong>A design proves nothing.</strong> It can be copied, like a name. If two of your groups have names that look the same, the app marks both.</li>
+</ul>
+<p><strong>A game night</strong> is an ordinary message with a time, so it is encrypted, kept and deleted like one. The answers are ordinary reactions, and older versions show it as text. If you said yes or maybe, your app reminds you, only while it runs. Nobody else learns whether it did.</p>
+<p><strong>From version 0.1.0 on, a group has a calendar</strong> while something is planned, with all that is coming and what you answered. It only gathers what is already in the group&#39;s messages, so nothing more is sent.</p>
+<p><strong>Looks of the app itself</strong> are something else: they are settings on your computer, and nobody else gets them. From version 0.1.0 on, you can keep up to 24 looks of your own under names, and let the look change by itself in the evening or each day.</p>
+<h2 id="voice-and-screen-sharing">Voice and screen sharing</h2>
+<p><strong>State: built.</strong> Friends in different homes have used test versions with each other, on Linux and on Windows. Between two app windows on one Linux computer, voice took in five runs 0.11 to 0.15 seconds from one app&#39;s microphone to the other&#39;s loudspeaker. Between two homes the internet adds its own delay, and so do real microphones and loudspeakers. On macOS both were tried on one virtual Mac. We have no result yet for more than three people.</p>
+<p><strong>On macOS,</strong> the other programs drop out of the shared sound for about 0.13 seconds when a web program starts or ends. Sharing between two Macs over a network hasn&#39;t been tried.</p>
+<ul>
+<li>Every sender makes a random key for each call and gives it to the others, encrypted. It is never saved, and everyone makes a new one when someone leaves the group. Voice, screen and game sound each get a key of their own from it.</li>
+<li>Those call keys, and who is in a room, are sealed with a separate key that comes from the group&#39;s keys. They aren&#39;t sent as MLS messages, because hours of voice would then make later texts unreadable for someone who was away. The price is that this separate key lasts until the next change in the group, normally a week or two at most, and longer if members are never online together. It is used only inside the connection between two devices, which has keys of its own.</li>
+<li>Each frame is sealed with SFrame before it reaches the network. Our code gives the official test values of RFC 9605.</li>
+<li>Everyone sends directly to everyone, with no server in between. That sets the limits: 10 people in a voice room, 4 viewers of a screen. <strong>The app keeps to these limits, but nobody has tried them with that many people.</strong></li>
+<li>Voice is Opus at a fixed rate, because packets that vary in size reveal speech patterns. There are three rates, for good, middling and poor lines. The line decides which, never what is said. While nobody speaks, no sound is sent, so an observer can tell <em>when</em> someone talks.</li>
+<li>If a relay disappears during a call and both people have a second tracker, the sound came back after 1.5 to 1.6 seconds in automated tests. With only one tracker this wasn&#39;t measured.</li>
+<li>Noise is removed on your own computer, by one of two methods that the app chooses between. Neither recognises words, and nothing about your voice is kept or sent anywhere. Microphones are also brought to about the same loudness.</li>
+<li>When you are muted, or don&#39;t hold the key to talk, no sound leaves your computer. That is checked twice: the voice program makes none, and the engine would send none. The microphone itself stays open during a call, so your system may show it as in use. For the key to talk, the app looks only at the key you chose. On Linux with X11 the system answers with the state of all keys, and the app drops the rest at once. Under Wayland no app may ask, so the key to talk doesn&#39;t work there.</li>
+<li>The statistics of a call show delay and loss for each person. From version 0.0.5 on they go back up to half an hour. They stay in memory, go nowhere, and are gone when the call ends.</li>
+<li>A frame counts only if it comes over the connection of the person it claims to be from.</li>
+<li>The goal is under 100 ms from mouth to ear for half of the time. The calculation leaves 5 ms to spare, and nobody has measured it with real sound hardware.</li>
+</ul>
+<h3 id="calls-between-two">Calls between two</h3>
+<p><strong>State: built, from version 0.0.6 on.</strong> You can call a friend directly, outside of groups. Such a call is the voice room of the chat between you, so encryption, screens and cameras are the same as in a group.</p>
+<ul>
+<li><strong>Nothing is heard before you answer.</strong> While it rings, your app doesn&#39;t open the microphone.</li>
+<li>Only the one person in that chat can make it ring, at most four times in ten minutes until you answer or call back. Someone you blocked only sees that it doesn&#39;t ring.</li>
+<li>Missed calls are kept in memory only, because a list on the disk would show who called when.</li>
+<li>Without a direct line, such a call goes through a tracker&#39;s relay.</li>
+</ul>
+<h3 id="cameras">Cameras</h3>
+<p><strong>State: built, from version 0.0.6 on, and so far tried only with made-up cameras on Linux.</strong> Nobody has reported a real camera yet.</p>
+<ul>
+<li><strong>Nothing turns your camera on by itself.</strong> Each time, the app first shows only you what the others would see, and asks. There is no &quot;don&#39;t ask again&quot;.</li>
+<li>The camera has a random key of its own. Only a member in the same room who has a place for your picture gets it, directly from you. The others hear that a camera is on, never what it is called.</li>
+<li>While nobody looks, no pictures are sent.</li>
+<li>A friend&#39;s camera is opened without a click, so more is asked of it than of a shared screen: the app takes only the kind of picture that its own encoders make, at most 1920 by 1080, under headers written anew.</li>
+</ul>
+<h3 id="friends-over-a-game">Friends over a game</h3>
+<p><strong>State: built for version 0.0.8, for Linux and Windows. It hasn&#39;t been tried with a real game yet.</strong> It is off until you turn it on under Settings, Overlay.</p>
+<ul>
+<li>During a call, a strip in a corner of the screen shows your friends: their cameras or pictures, their names, who is talking and who is muted.</li>
+<li>It is an ordinary window that lies on top. Nothing is loaded into the game, which programs against cheating could take for a cheat. For the same reason it can&#39;t be seen over games in exclusive fullscreen.</li>
+<li>Clicks and keys go to the game. The app only asks the system whether something fills the screen, and passes on neither the name of that program nor its title.</li>
+<li>A key can hide the strip and show it again. From version 0.1.0 on it hides messages too, and what it hid stays hidden until you press it again or restart the app. The app looks only at that key, as with the key to talk. Under Wayland you give it one in your system&#39;s own window, and the system says only when it was pressed.</li>
+<li>If the app warns about a friend, for example because their key changed, the same warning stands beside them there.</li>
+<li><strong>Friends don&#39;t end up in what you share.</strong> Windows can leave this window out of every picture of the screen. Linux can&#39;t, so there your friends disappear from it before you share a whole screen, and come back afterwards. When you share one window, they stay. Other programs that record the whole screen on Linux, such as OBS, record them too.</li>
+<li>It goes away when the call ends or the app is locked.</li>
+</ul>
+<p><strong>From version 0.1.0 on, new messages can stand there too,</strong> also without a call. That is off until you turn it on, with one switch for direct messages and one for groups (only mentions, or all).</p>
+<ul>
+<li>A small card shows the friend&#39;s picture and name, the group and channel or that it is a direct message, and up to two lines of what they wrote. It stands on the other side of the screen from your friends for six seconds, without a sound. At most three stand there at once, and at most one new one comes each second. Together they never take more than a quarter of the screen.</li>
+<li><strong>Others may see your screen,</strong> so what a message says has a switch of its own. Without it, a card says only who wrote and where. It is off at first. Windows can leave the window out of the pictures of the screen that programs take, but a capture card records it all the same, and nobody has tried the recorders of the graphics cards&#39; makers yet. On Linux, OBS and other programs that record the whole screen record the cards too, and the settings say so.</li>
+<li>When you share a whole screen, the cards disappear as your friends do.</li>
+<li>They are gone when the app or the computer is locked. On Linux the app asks your desktop whether it is locked. Where nothing can tell it, a card never shows what a message says.</li>
+<li>A card marks nothing as read, and nobody hears that you saw it. Messages that you missed while you were away don&#39;t come as cards.</li>
+<li>There is no card from people you blocked. If the app warns about a friend, their card has the warning and not what they wrote. A card goes when its message is edited or deleted.</li>
+</ul>
+<p><strong>The screen that a friend shares can stand there as well, from version 0.1.0 on,</strong> so that you can watch a film together while you play. That is off until you turn it on, in the settings or with the button beside the picture.</p>
+<ul>
+<li>It is only what you already watch in the app. The overlay reads the same opened pictures as the app&#39;s window. Nothing more is asked of your friend, and nobody hears that you watch it there.</li>
+<li>It has your friend&#39;s name above it, with the warning if the app warns about them. It lies below the other parts, away from the app&#39;s own notices, and takes at most 36% of the width and of the height of your screen.</li>
+<li>It shows at most 30 pictures a second, and fewer if what your friend shares is larger than 1920 by 1080. In a test without a graphics card, the overlay took about 8% of one processor core for that. What it costs a real game hasn&#39;t been measured yet.</li>
+<li>It disappears when you share your whole screen yourself, as your friends do, and it is gone when the app or the computer is locked, when you press your key and when you stop watching.</li>
+</ul>
+<p><strong>The window that you share can stand there too, from version 0.1.0 on,</strong> for example a film that you share while all of you play. That is off until you turn it on, where you share.</p>
+<ul>
+<li>It works only when you share one window. When you share a whole screen there is nothing, because the small picture would end up in itself. The program that takes the pictures checks that too, except on Wayland, where the app goes by what you chose in the system&#39;s own window.</li>
+<li>The program that already takes the pictures for your friends draws them for you as well, in memory that only your own programs can open, at most 1920 by 1080 and 30 a second. Nothing more is sent, and your friends don&#39;t hear of it.</li>
+<li>It draws only while the overlay asks for it, so nothing is drawn while no game is in front, while the app is locked or with the switch off. While it is there, the window is looked at even if nobody watches yet, and nothing of that leaves your computer.</li>
+<li>It has the same place and size as a friend&#39;s screen, with &quot;What you share&quot; above it. If you also watch a friend&#39;s screen there, that one has the place.</li>
+</ul>
+<p>There is none on macOS yet.</p>
+<h3 id="sharing-a-screen">Sharing a screen</h3>
+<p><strong>State: built. Pictures larger than 1280 by 720, the choice of quality and the use of the graphics card came with version 0.0.5.</strong></p>
+<ul>
+<li>You choose one window or a whole screen, and the app shows that you are sharing. A share of one window ends when that window closes. On Wayland, the system itself asks what to share, and the permission ends with the share.</li>
+<li>The group hears that you share, the size of the picture and whether there is sound. It never hears the title of the window.</li>
+<li>Whoever wants to watch asks your computer. Only a member in the same voice room gets the key, and gets it directly from you. If you remove a viewer, or one leaves the group, all others get a new key, and the old one counts for 2 seconds more.</li>
+<li><strong>Sound:</strong> with one window, friends hear only what that program plays, or nothing, if the system doesn&#39;t say which program it is. With a whole screen, and on Wayland also with one window, they hear <strong>everything your computer plays except Ratatosk</strong>. The app says so before you share.</li>
+<li>The video is H.264, with 60 pictures a second and up to 4 million pixels (such as 3840 by 1080 or 2560 by 1600), or up to 3840 by 2160 if the graphics cards of all viewers open it. From version 0.0.8 on, larger screens go out as AV1 in their full size, up to 7680 by 4320, if the graphics cards on all sides can do that. One card from AMD made 57 pictures of 7680 by 4320 a second in a test, so 60 are not reached there yet. No card from NVIDIA or Intel was tried with AV1. The graphics card makes it, if its driver can (Linux and Windows, tried on one card from AMD and one from NVIDIA so far). Otherwise the processor does, with fewer or smaller pictures if it is a slow one. <a href="#what-it-costs-a-game">What it costs a game</a> has the first numbers.</li>
+<li>Opening a friend&#39;s video with your graphics card is off until you turn it on under Experimental. Drivers are large, and flaws in how they read video have been found before. Ratatosk checks every picture strictly, on the processor too from version 0.0.7 on, writes its headers anew and goes back to the processor when anything fails, but a program that uses the card can&#39;t be locked in yet. Without the card, the program that opens friends&#39; screens and cameras locks itself in, on Linux from version 0.0.6 on and on Windows from version 0.0.8 on: none of your files, no network, no other programs.</li>
+<li>You choose the best quality, and whether the picture adapts. When the line or the computer is too slow, an adapting picture gets smaller, and one that doesn&#39;t adapt moves less smoothly. Either way less is sent, so that the call comes first. From version 0.0.7 on, if only one friend has a slow line, the app makes a second, smaller picture for them, and the others keep the sharp one. The statistics of a call show the size, the rate and what holds the picture back.</li>
+<li>If that isn&#39;t enough, viewers are paused one at a time, so the call and your game keep their share of the line.</li>
+<li><strong>Saving a clip:</strong> from version 0.0.8 on, whoever shares can save the last 30 seconds with one key or a button. For that, copies of the pictures and the game&#39;s sound that friends get stay in memory, only while someone watches, and usually for 30 to 40 seconds, a minute at most. They are gone when nobody watches, when you stop sharing and when the app locks. Without the key, nothing is written to your disk by the app. A clip has neither your microphone nor the voices of the call. Voices from the game&#39;s own chat can be in it, and if you share the whole screen, whatever is on it. It is an ordinary video, not encrypted, and the others are not told. You can switch it off.</li>
+<li>The library that makes and opens the video, OpenH264, is written in C++. It runs in a program without keys. Because of its patents it is only for the closed test, and a public release needs something else.</li>
+</ul>
+<h3 id="what-it-costs-a-game">What it costs a game</h3>
+<p>Measured from 27 to 31 December 2026, in several sets of rounds: SuperTuxKart in 1920 by 1080, on Windows 11 in a virtual machine with a GTX 1660 Ti, without a limit on frames. The numbers for 0.0.8 are the average of eight rounds.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><td></td><th scope="col">Version</th><th scope="col">Fewer frames</th><th scope="col">Our goal</th></tr></thead><tbody><tr><th scope="row">App open, no call</th><td>0.0.6</td><td>at most about 2%</td><td></td></tr>
+<tr><th scope="row">Talking with one friend</th><td>0.0.8</td><td><strong>about 4%</strong> (4.3 ± 1.6)</td><td>at most 1%</td></tr>
+<tr><th scope="row">Talking and sharing a screen in 1920 by 1080 at 60</th><td>0.0.8</td><td><strong>about 10%</strong> (10.5 ± 1.4)</td><td>at most 5%</td></tr>
+<tr><th scope="row">A call with four friends who all have their cameras on</th><td>0.0.8</td><td><strong>about 16%</strong> (15.6 ± 1.6)</td><td></td></tr></tbody></table></div>
+<p><strong>So both goals are missed today,</strong> and friends&#39; cameras cost more than anything else in the app. They take about 10 to 11 of the 16 points. Four friends without cameras cost no more than one.</p>
+<ul>
+<li><strong>The strip with friends over the game</strong> cost nothing we could measure with one friend&#39;s face, and about 1% more with four cameras.</li>
+<li><strong>Being ready to save clips</strong> showed no extra cost beside sharing. The measurement could miss 2 to 3%.</li>
+<li><strong>A known fault:</strong> on Windows, friends&#39; cameras go on while the app&#39;s window is minimised, and cost as much as before. That will be corrected.</li>
+</ul>
+<p>The game ran at 210 to 270 frames a second with the app closed, where each frame has little time to spare. A game with a limit probably loses less: one held at 120 showed 118, with and without sharing. That was one look, not a measurement in rounds. A computer that isn&#39;t virtual, Linux and macOS haven&#39;t been measured.</p>
+<p>The microphone, speaker and cameras were simulated. The friends and the tracker ran on the same computer, which costs a little too. The calls had a direct line.</p>
+<p>For talking we found no single cause, it is a sum of small costs. Earlier versions were a little higher in other runs: talking took about 5% with 0.0.6, and sharing about 13% with 0.0.6 and 12% with 0.0.7. The differences are too small to call them a gain. Certain is only that since version 0.0.7, the program that makes the video takes about 10% of one processor core instead of 25%, because it no longer sends a picture again without need.</p>
+<h2 id="lan-games">LAN games</h2>
+<p><strong>State: built for Linux and Windows, from version 0.0.6 on, as an experiment.</strong> Friends can play games that were made for one home network, over their encrypted connections. One real game has been played over it so far: Terraria, between computers with Linux over a direct line, on 28 December 2026. It worked, but the world loaded slowly when a player moved fast. A measurement on an imitated line showed a cause in our app: data that came in short bursts never made the app send faster. Version 0.0.8 corrects that. So far this was tried only on an imitated line, not with Terraria itself.</p>
+<ul>
+<li><strong>Off until you switch it on</strong> under Experimental, after a red warning and a restart. Until then nothing of it runs, and no friend hears that it exists.</li>
+<li>A game starts only when someone in a voice room presses Start, and you are in it only after you press Join.</li>
+<li><strong>Only the ports of the chosen game are open,</strong> and only between the players. Other ports of your computer, other devices at home and your internet line stay closed to them. The app never opens the ports of the system, shared folders, remote desktops and databases.</li>
+<li>The packets are sealed with a key of their own and go over the connections you already have. The game itself may tell others your computer&#39;s name or home address, and we can&#39;t prevent that.</li>
+<li>From version 0.0.8 on, the page of the game can show how the line to each friend does. Your computer counts that itself, in memory, and it goes nowhere.</li>
+<li><code>ratatosk-lan</code> holds the filter. It gets no keys and no names, and has no administrator rights. Making a network adapter needs those rights, so your system asks for them each time. On Linux only the system&#39;s own tool <code>ip</code> gets them, for a moment. On Windows a second copy of <code>ratatosk-lan</code> keeps them while the game lasts. It only moves packets between the adapter and the filter, and loads Wintun, a signed driver by WireGuard, after comparing its SHA-256.</li>
+<li><strong>What is left:</strong> a hole in the game itself can be used by any friend in it, or by someone who has taken over a friend&#39;s computer. Older games often have such holes. Another program on your computer that uses the same port as the game can be reached too.</li>
+<li>If <code>ratatosk-lan</code> is ended by force during a game on Windows, the driver stays installed until the next game that ends normally. engine.md says how to remove it by hand.</li>
+</ul>
+<h2 id="on-your-computer">On your computer</h2>
+<h3 id="separate-programs">Separate programs</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="The engine holds the working keys. The interface, the picture program, the voice program and the stream program never get them.">
+<title>The programs on one computer, and what each may touch</title>
+<defs><marker id="diagrams-processes-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-processes-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-processes-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-processes-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="640" fill="#E6EFEB"/>
+<rect x="20" y="20" width="920" height="600" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="325.6" font-size="16" fill="#152422" text-anchor="middle"></text>
+<text x="44" y="54" font-size="18" fill="#152422" font-weight="600">One computer</text>
+<rect x="350" y="80" width="260" height="190" rx="10" fill="#12302D"/>
+<text x="480.0" y="134.6" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">Engine, in Rust</text>
+<text x="480.0" y="157.6" font-size="16" fill="#EAF1EE" text-anchor="middle">keys, groups, history</text>
+<text x="480.0" y="180.6" font-size="16" fill="#EAF1EE" text-anchor="middle">all encryption</text>
+<text x="480.0" y="203.6" font-size="16" fill="#EAF1EE" text-anchor="middle">all connections</text>
+<text x="480.0" y="226.6" font-size="16" fill="#EAF1EE" text-anchor="middle">decides who is verified</text>
+<rect x="50" y="100" width="230" height="150" rx="10" fill="#E3B66B"/>
+<text x="165.0" y="146.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Interface</text>
+<text x="165.0" y="169.1" font-size="16" fill="#152422" text-anchor="middle">a web view that</text>
+<text x="165.0" y="192.1" font-size="16" fill="#152422" text-anchor="middle">gets text to show,</text>
+<text x="165.0" y="215.1" font-size="16" fill="#152422" text-anchor="middle">no working keys</text>
+<line x1="282" y1="175" x2="348" y2="175" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-processes-svg-t)" marker-start="url(#diagrams-processes-svg-t)"/>
+<rect x="680" y="80" width="230" height="80" rx="10" fill="#FFFFFF" stroke="#1B6B5F" stroke-width="2"/>
+<text x="795.0" y="114.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Encrypted database</text>
+<text x="795.0" y="137.1" font-size="16" fill="#152422" text-anchor="middle">SQLCipher</text>
+<line x1="612" y1="120" x2="678" y2="120" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-processes-svg-s)" marker-start="url(#diagrams-processes-svg-s)"/>
+<rect x="680" y="190" width="230" height="80" rx="10" fill="#FFFFFF" stroke="#1B6B5F" stroke-width="2"/>
+<text x="795.0" y="224.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">System key store</text>
+<text x="795.0" y="247.1" font-size="16" fill="#152422" text-anchor="middle">holds one secret</text>
+<line x1="612" y1="230" x2="678" y2="230" stroke="#1B6B5F" stroke-width="3" marker-end="url(#diagrams-processes-svg-s)" marker-start="url(#diagrams-processes-svg-s)"/>
+<rect x="50" y="370" width="250" height="120" rx="10" fill="#A9BFB8"/>
+<text x="175.0" y="413.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Picture program</text>
+<text x="175.0" y="435.2" font-size="15" fill="#152422" text-anchor="middle">a file in, a clean file out</text>
+<text x="175.0" y="457.2" font-size="15" fill="#152422" text-anchor="middle">started anew for each file</text>
+<rect x="355" y="370" width="250" height="120" rx="10" fill="#A9BFB8"/>
+<text x="480.0" y="413.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Voice program</text>
+<text x="480.0" y="435.2" font-size="15" fill="#152422" text-anchor="middle">microphone, Opus, playing</text>
+<text x="480.0" y="457.2" font-size="15" fill="#152422" text-anchor="middle">gets sound, no keys</text>
+<rect x="660" y="370" width="250" height="120" rx="10" fill="#A9BFB8"/>
+<text x="785.0" y="413.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">Stream program</text>
+<text x="785.0" y="435.2" font-size="15" fill="#152422" text-anchor="middle">capture, video, drawing</text>
+<text x="785.0" y="457.2" font-size="15" fill="#152422" text-anchor="middle">gets pictures, no keys</text>
+<line x1="400" y1="272" x2="190" y2="368" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-processes-svg-t)" marker-start="url(#diagrams-processes-svg-t)"/>
+<line x1="480" y1="272" x2="480" y2="368" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-processes-svg-t)" marker-start="url(#diagrams-processes-svg-t)"/>
+<line x1="560" y1="272" x2="770" y2="368" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-processes-svg-t)" marker-start="url(#diagrams-processes-svg-t)"/>
+<rect x="50" y="525" width="860" height="70" rx="10" fill="#E58D80"/>
+<text x="480.0" y="554.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Pictures, sound and shared screens from others are opened in programs of their own, away from the keys.</text>
+<text x="480.0" y="577.1" font-size="16" fill="#152422" text-anchor="middle">Clips are played by the interface, also without keys. The system's own locks around all of them are planned.</text>
+</svg><figcaption>The engine holds the working keys. The interface, the picture program, the voice program and the stream program never get them.</figcaption></figure>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Program</th><th scope="col">Gets</th><th scope="col">Never gets</th><th scope="col">State</th></tr></thead><tbody><tr><th scope="row">Engine and window</th><td>everything</td><td></td><td>Built</td></tr>
+<tr><th scope="row">Interface, in the system&#39;s web view</th><td>text and pictures to show</td><td>working keys, network, files</td><td>Built</td></tr>
+<tr><th scope="row">Picture program</th><td>one file at a time</td><td>keys, names, addresses</td><td>Built</td></tr>
+<tr><th scope="row">Voice program</th><td>sound, and numbers that stand for people</td><td>keys, names, addresses</td><td>Built</td></tr>
+<tr><th scope="row">Stream program</th><td>your screen or camera while you share it, the pictures you watch, or a clip. Each is a separate run</td><td>keys, names, addresses</td><td>Built, see <a href="#sharing-a-screen">Sharing a screen</a></td></tr>
+<tr><th scope="row">Home tracker</th><td>sealed bytes of visitors, their addresses, and the keys of that tracker</td><td>your keys and names, files, network</td><td>Built for Linux and Windows, see <a href="#on-your-own-computer">On your own computer</a></td></tr>
+<tr><th scope="row">LAN program</th><td>packets of one game, and only while it runs</td><td>keys, names</td><td>Built, see <a href="#lan-games">LAN games</a></td></tr>
+<tr><th scope="row">Update program</th><td>a checked package, after the app has ended. It opens no connection</td><td>keys, names</td><td>Built for Linux and Windows, see <a href="#updates-in-the-app">Updates in the app</a></td></tr></tbody></table></div>
+<p>Pictures, sound and video from others go through large and complicated code. This is the likeliest way for a real attack to enter, so it happens away from the keys. On Windows and macOS, some clips are the exception described <a href="#messages-history-and-files">above</a>: they are cleaned in a separate program, but played by the web view. <strong>An important limit today:</strong> these programs are separate, but the operating system locks in only some of them. On Linux and, from version 0.0.8 on, on Windows those are the program that opens friends&#39; screens and cameras without the graphics card, our own player, and the one that cleans pictures and clips. The program for voices, everything that uses the graphics card and its driver, the one that takes and packs your own screen or camera, and all of them on macOS aren&#39;t locked in yet. A flaw in one of those would give an attacker the same rights as any program you start. The rest of that sandbox is planned. On Windows, a program that is locked in can still read Windows&#39; own files and the programs installed for everyone.</p>
+<p><strong>You can try the protections yourself.</strong> &quot;Test security&quot; in Settings runs the code that the app really uses: the key exchange, a throwaway group, voice keys, this device&#39;s signature, the database without its key, and the system&#39;s key store. A test that couldn&#39;t be tried says so. It shows that these parts work on your computer. It can&#39;t show that they have no flaw, and a changed app could lie.</p>
+<p>The interface never gets the working keys. Two secrets do pass through it, because you have to see or type them: the 24 words of the recovery kit and the app lock&#39;s passphrase. It can call only a short list of functions. Its content security policy blocks every outside address, and it decides nothing about trust. Links open in your own browser after you said yes.</p>
+<h3 id="how-data-is-stored">How data is stored</h3>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="A key store secret, a passphrase and later a security chip are mixed into a master key, which opens the vault with the database key.">
+<title>What is needed to open the data on a computer</title>
+<defs><marker id="diagrams-storage-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-storage-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-storage-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-storage-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="520" fill="#E6EFEB"/>
+<rect x="20" y="40" width="280" height="110" rx="10" fill="#A9BFB8"/>
+<text x="160.0" y="77.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">System key store</text>
+<text x="160.0" y="100.6" font-size="16" fill="#152422" text-anchor="middle">32 random bytes</text>
+<text x="160.0" y="123.6" font-size="16" fill="#152422" text-anchor="middle">always, if there is one</text>
+<rect x="340" y="40" width="280" height="110" rx="10" fill="#FFFFFF" stroke="#4C5E5A" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="480.0" y="77.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Security chip</text>
+<text x="480.0" y="100.6" font-size="16" fill="#152422" text-anchor="middle">TPM or Secure Enclave</text>
+<text x="480.0" y="123.6" font-size="16" fill="#152422" text-anchor="middle">planned</text>
+<rect x="660" y="40" width="280" height="110" rx="10" fill="#E3B66B"/>
+<text x="800.0" y="77.6" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Passphrase</text>
+<text x="800.0" y="100.6" font-size="16" fill="#152422" text-anchor="middle">Argon2id, 256 MiB, 3 passes</text>
+<text x="800.0" y="123.6" font-size="16" fill="#152422" text-anchor="middle">only with app lock on</text>
+<rect x="280" y="215" width="400" height="70" rx="10" fill="#12302D"/>
+<text x="480.0" y="244.1" font-size="16" fill="#EAF1EE" text-anchor="middle" font-weight="600">Master key</text>
+<text x="480.0" y="267.1" font-size="16" fill="#EAF1EE" text-anchor="middle">HKDF-SHA-256 over all of them</text>
+<line x1="160" y1="150" x2="320" y2="213" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-storage-svg-t)"/>
+<line x1="480" y1="150" x2="480" y2="213" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" marker-end="url(#diagrams-storage-svg-h)"/>
+<line x1="800" y1="150" x2="640" y2="213" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-storage-svg-t)"/>
+<rect x="280" y="325" width="400" height="64" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="480.0" y="351.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Vault file</text>
+<text x="480.0" y="374.1" font-size="16" fill="#152422" text-anchor="middle">the database key, XChaCha20-Poly1305</text>
+<line x1="480" y1="285" x2="480" y2="323" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-storage-svg-t)"/>
+<rect x="100" y="430" width="370" height="70" rx="10" fill="#FFFFFF" stroke="#1B6B5F" stroke-width="2"/>
+<text x="285.0" y="459.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">account.db</text>
+<text x="285.0" y="482.1" font-size="16" fill="#152422" text-anchor="middle">SQLCipher: keys, groups, messages</text>
+<rect x="490" y="430" width="370" height="70" rx="10" fill="#FFFFFF" stroke="#1B6B5F" stroke-width="2"/>
+<text x="675.0" y="459.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">files</text>
+<text x="675.0" y="482.1" font-size="16" fill="#152422" text-anchor="middle">each sealed with its own key</text>
+<line x1="420" y1="389" x2="330" y2="428" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-storage-svg-t)"/>
+<line x1="675" y1="428" x2="560" y2="389" stroke="#4C5E5A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+<text x="690" y="412" font-size="15" fill="#152422">file keys lie in the database</text>
+</svg><figcaption>A key store secret, a passphrase and later a security chip are mixed into a master key, which opens the vault with the database key.</figcaption></figure>
+<p><strong>State: built.</strong> The security chip is planned.</p>
+<ul>
+<li>Keys, groups and history are in one encrypted database. Files lie beside it, each encrypted with a key of its own. Its random key lies in a small <strong>vault</strong> file, which is locked with a master key.</li>
+<li>The master key is mixed from every ingredient the computer offers, and all of them are needed: a secret in the system&#39;s key store, and your passphrase if you switch on app lock.</li>
+<li>App lock is off by default. <strong>Without it, anyone who can use your account on the computer can open your data.</strong></li>
+<li><strong>A new passphrase doesn&#39;t lock out someone who could already open your data.</strong> Whoever has an old copy of it, the old passphrase and access to your system&#39;s key store can still open that copy. The keys inside stay the same today, so they can then open newer copies too. New ones with each change are planned.</li>
+<li>On a system without a key store, app lock is required. The app never falls back to an unprotected file.</li>
+<li><strong>Old copies are noticed.</strong> Continuing from an old copy of the database would use keys twice. So a random mark, changed at every start and end, stands both in the database and in the key store, and the file system&#39;s number of the file is compared as well. A restored database keeps its history but joins its groups again with fresh keys. A whole disk or virtual machine that is set back isn&#39;t noticed.</li>
+</ul>
+<h2 id="releases-and-updates">Releases and updates</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Two signers build the same source, sign one list of files, and the app checks that list whatever way the file came.">
+<title>How a release is meant to be made and checked</title>
+<defs><marker id="diagrams-release-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-release-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-release-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-release-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
+<rect width="960" height="600" fill="#E6EFEB"/>
+<rect x="20" y="30" width="270" height="90" rx="10" fill="#FFFFFF" stroke="#152422" stroke-width="2"/>
+<text x="155.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Public source</text>
+<text x="155.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">one named commit</text>
+<rect x="345" y="30" width="270" height="90" rx="10" fill="#E3B66B"/>
+<text x="480.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Signer 1</text>
+<text x="480.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">builds and compares</text>
+<rect x="670" y="30" width="270" height="90" rx="10" fill="#E3B66B"/>
+<text x="805.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Signer 2</text>
+<text x="805.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">builds and compares</text>
+<line x1="292" y1="75" x2="343" y2="75" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<path d="M155 30V14H805V28" fill="none" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<rect x="280" y="180" width="400" height="90" rx="10" fill="#12302D"/>
+<text x="480.0" y="208.2" font-size="15" fill="#EAF1EE" text-anchor="middle" font-weight="600">Signed release manifest</text>
+<text x="480.0" y="230.2" font-size="15" fill="#EAF1EE" text-anchor="middle">size and SHA-256 of each file, commit</text>
+<text x="480.0" y="252.2" font-size="15" fill="#EAF1EE" text-anchor="middle">2 of 3 signatures, Ed25519 and ML-DSA-65</text>
+<line x1="480" y1="120" x2="480" y2="178" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<line x1="805" y1="120" x2="650" y2="178" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<rect x="20" y="330" width="270" height="80" rx="10" fill="#A9BFB8"/>
+<text x="155.0" y="364.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">GitHub</text>
+<text x="155.0" y="387.1" font-size="16" fill="#152422" text-anchor="middle">a place to download from</text>
+<rect x="345" y="330" width="270" height="80" rx="10" fill="#A9BFB8"/>
+<text x="480.0" y="364.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">A friend</text>
+<text x="480.0" y="387.1" font-size="16" fill="#152422" text-anchor="middle">who has it already</text>
+<rect x="670" y="330" width="270" height="80" rx="10" fill="#A9BFB8"/>
+<text x="805.0" y="364.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">A file</text>
+<text x="805.0" y="387.1" font-size="16" fill="#152422" text-anchor="middle">from a USB stick</text>
+<line x1="350" y1="270" x2="170" y2="328" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<line x1="480" y1="270" x2="480" y2="328" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<line x1="610" y1="270" x2="790" y2="328" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<rect x="90" y="470" width="780" height="104" rx="10" fill="#E3B66B"/>
+<text x="480.0" y="505.2" font-size="15" fill="#152422" text-anchor="middle" font-weight="600">The installed app checks, whatever the source</text>
+<text x="480.0" y="527.2" font-size="15" fill="#152422" text-anchor="middle">both kinds of signature, enough people, a higher number, the exact size and hash,</text>
+<text x="480.0" y="549.2" font-size="15" fill="#152422" text-anchor="middle">and again right before installing. Anything wrong: not installed.</text>
+<line x1="170" y1="410" x2="260" y2="468" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<line x1="480" y1="410" x2="480" y2="468" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+<line x1="790" y1="410" x2="700" y2="468" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
+</svg><figcaption>Two signers build the same source, sign one list of files, and the app checks that list whatever way the file came.</figcaption></figure>
+<p><strong>State: the signed list and the check at every start are built,</strong> and the published test versions are signed by one person. Version 0.0.8 was built twice for Linux and twice for Windows, and every file came out the same. Both builds for one system ran on the same computer, which was set back to a clean state before each. Nobody outside the project has tried it yet. releases.md describes every step of making a release.</p>
+<ul>
+<li><strong>GitHub is a place to download from, never the reason to trust a file.</strong> Whoever can replace a file can replace the checksum beside it. Trust comes from signatures.</li>
+<li>Each release has a signed list with the size and SHA-256 of every file and the source commit. Public releases need two of three signers, each with both kinds of signature, and each signer first builds the release and compares.</li>
+<li>At every start the app compares its own files with the signed list, before it asks for any key or contacts anyone. It warns if a file is different, missing or added, and later also if a newer version has already run here. You can continue. A changed app could leave out this check. What protects against that is comparing the package&#39;s SHA-256 before you install it, and keeping the app in a folder that only an administrator can change.</li>
+<li><strong>Nothing we sign can switch off an installed app.</strong> If a version is unsafe, the app warns from version 0.0.8 on, once it has heard of that, and you decide.</li>
+</ul>
+<h3 id="updates-in-the-app">Updates in the app</h3>
+<p><strong>State: built for Linux and Windows, from version 0.0.8 on.</strong> Version 0.0.8 itself still has to be fetched by hand, because older ones can&#39;t update themselves. No update between two published versions has been made this way yet.</p>
+<p>For each release the makers sign a <strong>note</strong>. It names the version, what is new, the size and SHA-256 of each package, and older releases that nobody should use any more. Whoever passes on a note or a package needs no trust: the app checks the note with the makers&#39; keys, and the package with the note, once when it has arrived and again right before it is installed.</p>
+<ul>
+<li><strong>From a friend.</strong> Friends&#39; apps tell each other the newest note they know. The package comes only after you click, and only over a direct line. Your friends learn which release your app has heard of, not which one you use. Whoever gets the package from you knows that you have it. You can switch off that your app gives packages to others.</li>
+<li><strong>From a file</strong> that you got in any way.</li>
+<li><strong>From GitHub:</strong> built, but switched off until the first public release. The app will ask first, at most about once a day, and never while you hide your address. GitHub then sees your internet address.</li>
+<li><strong>An update that fails a check is never installed.</strong> There is no &quot;install anyway&quot;. If your app hears of two different notes for one number, it installs neither, because one of them must be wrong.</li>
+<li><strong>If the new version doesn&#39;t start</strong> twice in a row, the one before comes back, on Windows after a question. On Windows there is no way back from the very first update, because the app keeps only an installer that it used itself.</li>
+<li>Nothing is installed without your click. On Linux, if only an administrator can change the app&#39;s folder, the app shows a line for the terminal instead.</li>
+</ul>
+<p><strong>Nothing is signed that differs.</strong> Each system&#39;s files are built twice, each time from a clean start. If a single file is different, nobody signs, however good the explanation is. This rule is newer than the first test versions: 0.0.1 differed in four files and 0.0.3 in one, all of them our own programs, and 0.0.2 went out before the comparison was finished. For one day of testing, a few friends also got builds without a signature. They were never published.</p>
+<p>Until three separate people hold signing keys, every build is a test build signed by one person, and the app says so.</p>
+<p><strong>Planned for the public release: new keys, kept apart.</strong> All signing keys are made new, and no test key is used again. The project lead&#39;s key will lie on a computer used only for keys and never connected to a network, in an encrypted container that opens only with a hardware security key, and every signature is made by hand. The hardware key opens the container, but it doesn&#39;t sign, so the signing key is in that computer&#39;s memory while it is used. The <a href="ratatosk-cab.pdf">CAB document</a> shows the plan beside today&#39;s state.</p>
+<h2 id="who-can-see-what">Who can see what</h2>
+<p>This is how the finished design works. Today&#39;s exceptions are in the <a href="ratatosk-risk-assessment.pdf">risk assessment</a>.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><td></td><th scope="col">Your IP address</th><th scope="col">Who talks to whom</th><th scope="col">When, and how much</th><th scope="col">Names</th><th scope="col">Content</th></tr></thead><tbody><tr><th scope="row">Your internet provider</th><td>yes</td><td>the addresses you connect to</td><td>yes</td><td>no</td><td>no</td></tr>
+<tr><th scope="row">A tracker</th><td>yes</td><td>which addresses look for the same label</td><td>when you are online</td><td>no</td><td>no</td></tr>
+<tr><th scope="row">A relay</th><td>both ends</td><td>the pairs it serves</td><td>yes</td><td>no</td><td>no</td></tr>
+<tr><th scope="row">A friend who passes a call on</th><td>both ends, which they knew before</td><td>the two in the call</td><td>yes</td><td>yes</td><td>no</td></tr>
+<tr><th scope="row">Group members</th><td>yes, unless you hide it</td><td>the group</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><th scope="row">A removed member</th><td>the ones they saw</td><td>as it was</td><td>no</td><td>old ones</td><td>old content</td></tr>
+<tr><th scope="row">The makers</th><td>no</td><td>no</td><td>no</td><td>no</td><td>no</td></tr></tbody></table></div>
+<p>If you use a tracker that the makers run, the tracker&#39;s row applies to them too. The app doesn&#39;t ask GitHub for new versions yet. Once it does, GitHub sees your IP address, and you can switch that off.</p>
+<p><strong>The website is not part of the app,</strong> and the app never connects to it. It lies with GitHub, which <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">stores visitors&#39; IP addresses for security purposes</a>. We can&#39;t switch that off. It shows who opened the website, not who uses the app.</p>
+<p><strong>Your operating system knows which programs you run,</strong> and so its maker can learn that you use Ratatosk. On Windows this also goes for WebView2, the part from Microsoft that draws the window. <a href="https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy">Microsoft says</a> that it collects some technical data in any case, and more if you allow optional diagnostic data. We told it not to send its crash reports, and to check no addresses. That it keeps to this is Microsoft&#39;s word, we haven&#39;t measured it yet.</p>
+<p><strong>Ratatosk is private, not anonymous.</strong> Someone who watches both ends of a conversation can match the timing. The network can tell that you use a peer-to-peer app, and in some countries that alone can be a risk.</p>
+<h2 id="what-isn39t-built-yet">What isn&#39;t built yet</h2>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Missing</th><th scope="col">What it means today</th></tr></thead><tbody><tr><th scope="row">Screen sharing on macOS</th><td>Macs can&#39;t share a screen</td></tr>
+<tr><th scope="row">Asking GitHub for new versions</th><td>It is built, but off until the first public release. Until then updates come from a friend or a file, and up to version 0.0.7 only by hand</td></tr>
+<tr><th scope="row">Sandbox for the voice program, for everything that uses the graphics card, for the program that takes your own screen, for the web view&#39;s player of clips, and for all of it on macOS</th><td>A flaw in media code is worse than it should be</td></tr>
+<tr><th scope="row">LAN games, updates in the app, a tracker on your own computer and the strip over a game on macOS</th><td>Macs can&#39;t use them</td></tr>
+<tr><th scope="row">Leaving nothing behind after a crash on Windows</th><td>From version 0.0.5 on, the app tells Linux and Windows not to keep or send a copy of its memory. This was tried on both. One gap is left on Windows: if the part that draws the window crashes, it writes a report into the app&#39;s own folder, which can hold parts of what was on your screen. Up to version 0.0.7, the app deletes it only when it closes, or at the next start. From version 0.0.8 on, it does so within about a minute and a half, as long as it runs. We told that part not to send its reports to Microsoft. That it doesn&#39;t is Microsoft&#39;s word, we haven&#39;t tested it. Versions up to 0.0.4 have none of this protection</td></tr>
+<tr><th scope="row">UDP through a tracker for people who hide their address</th><td>Their calls can stutter over long, lossy lines</td></tr>
+<tr><th scope="row">Security chip</th><td>A thief who copies the disk is stopped only by the key store or app lock</td></tr>
+<tr><th scope="row">Coming back as the owner of a group without moderators</th><td>Nobody else may answer the invite, so that group can&#39;t take you back yet</td></tr>
+<tr><th scope="row">Freezing an identity in groups</th><td>Two rival devices are noticed in the list of friends, but not in groups</td></tr>
+<tr><th scope="row">Expiring messages, dropping old records</th><td>Both are kept for good</td></tr>
+<tr><th scope="row">Version number in group records</th><td>An old app would fall behind without saying so</td></tr>
+<tr><th scope="row">Moving a group to another encryption suite</th><td>If the draft standard for post-quantum groups changes, groups may have to be made anew</td></tr>
+<tr><th scope="row">Disguised connections</th><td>A censor can recognise and block the traffic, with ordinary equipment</td></tr></tbody></table></div>
+<p><strong>If a version up to 0.0.4 stops at &quot;Starting&quot;</strong> because you ticked &quot;Don&#39;t ask again&quot; when you chose trackers, install the newest one. It lets you in again, and nothing is lost.</p>
+<p><strong>Versions up to 0.0.5 on Linux:</strong> if no microphone was plugged in, friends in a voice room could hear what your computer plays. Version 0.0.6 corrects that. Until you have it, mute yourself while no microphone is plugged in.</p>
+<p><strong>Versions up to 0.0.6 have serious weaknesses that 0.0.7 corrects.</strong> The <a href="ratatosk-risk-assessment.pdf">risk assessment</a> lists them. Some corrections protect a group only once everyone in it has the new version, so please update together.</p>
+<p><strong>On Windows, installing the same version again didn&#39;t repair a damaged app</strong> in versions up to 0.0.7, although Windows called it a success. The warning at the start stayed. From version 0.0.8 on it does. In an older version, install the newest one over it. Your messages stay.</p>
+<p><strong>If your computer&#39;s clock is wrong by a day or more,</strong> the app in version 0.0.7 finds no friends and doesn&#39;t say why. Setting the clock right helps at once. From version 0.0.8 on, the app says that the clock may be wrong.</p>
+<p><strong>On Windows, if the part that draws the window ends,</strong> the window in versions up to 0.0.7 stays empty, while a call and your microphone go on. Close the app then, which ends the call. From version 0.0.8 on, the window comes back by itself. If it can&#39;t, the call ends and the app says so.</p>
+<p><strong>Known faults of version 0.0.8.</strong> Version 0.1.0 will correct the second, and the version after it the first:</p>
+<ul>
+<li>On Linux, another program of yours can cut the app off from the desktop, make it use a lot of memory or end it. It can&#39;t read anything. The <a href="ratatosk-dependencies.pdf">list of packages</a> says more.</li>
+<li>If you change two settings very quickly one after the other, the second change can undo the first. Look at the switch again.</li>
+</ul>
+<h2 id="how-it-is-tested">How it is tested</h2>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">What</th><th scope="col">How</th></tr></thead><tbody><tr><th scope="row">Rust code</th><td>More than 1,300 tests in version 0.0.8, all passed on Linux and Windows. Among them are attacks by a dishonest tracker, member and network</td></tr>
+<tr><th scope="row">Groups</th><td>Thousands of random histories with real keys: devices go offline, split, crash, restore old copies and lie</td></tr>
+<tr><th scope="row">Our own cryptographic constructions</th><td>Fixed expected values. A separate Python program calculates the recovery kit, fingerprints, connection proof, labels, pictures, files and media again</td></tr>
+<tr><th scope="row">Tracker</th><td>Attacks over real connections on one machine: replays, wrong keys, silent and slow visitors, full limits</td></tr>
+<tr><th scope="row">Interface</th><td>Unit tests, and whole paths through the app in a real browser with a stand-in engine</td></tr>
+<tr><th scope="row">Libraries</th><td>Exact versions in lock files, checked for licences and unknown sources each time the code changes, and for known flaws every day too. OpenSSL is refused for TLS. Our code uses AWS-LC for it. The tracker also holds a second library, <code>ring</code>, which comes with iroh&#39;s relay</td></tr></tbody></table></div>
+<p><strong>Tried by a few friends so far:</strong> test versions between real computers, on Linux and on Windows. The packages of 0.0.8 were tried by us as an update of 0.0.7. On Ubuntu 24.04 and on Windows 11 they started without a warning, and the old messages were there. With one byte changed on Windows, the app warned and named the file, and installing it again repaired it. Both were tried without friends and sound, and the Windows computer also without internet. Messages and voice between two people were tried with the packages of 0.0.7.</p>
+<p><strong>No result yet:</strong> voice between more than three people.</p>
+<p><strong>Not tested anywhere yet:</strong> most kinds of home connections, groups of 15 or more real devices, the delay with real microphones, sound in the published version for Windows, real cameras, a real game over LAN games on Windows or through a tracker, and a Mac that isn&#39;t virtual.</p>
+<h2 id="exact-constructions">Exact constructions</h2>
+<p>This is for people who want to check the code or write their own.</p>
+<p><strong>Frame.</strong> Everything we sign, every key we derive and every fingerprint or id goes through one function. Plain SHA-256 is used only for whole files, whole messages and public keys.</p>
+<pre><code>p                     = &quot;commapp/v1/&quot; || purpose
+F(purpose, a, b, ...) = len(p) || p || len(a) || a || len(b) || b || ...
+</code></pre>
+<p><code>len</code> is 4 bytes, big-endian. So two different inputs never give the same bytes, and a signature for one purpose is worth nothing for another. &quot;commapp&quot; was the working name of the project. The label stays, because changing it would make every existing signature invalid.</p>
+<p><strong>Hybrid signature.</strong></p>
+<pre><code>t   = F(purpose, SHA-256(ed25519_public || mldsa_public), message)
+sig = Ed25519(t) || ML-DSA(t, context = &quot;commapp/v1/&quot; || purpose)
+</code></pre>
+<p>Both must be valid. The hash of both public keys ties the halves together. ML-DSA uses its randomised form. A signature has 64 + 2,420 bytes with ML-DSA-44, and 64 + 3,309 with ML-DSA-65.</p>
+<p><strong>Fingerprints.</strong> <code>SHA-256(F(kind, ed25519_public, mldsa_public))</code>, where the kind is <code>identity-id</code>, <code>device-id</code>, <code>tracker-id</code>, <code>tracker-signer-id</code> or <code>release-signer-id</code>.</p>
+<p><strong>Value of a connection.</strong> <code>x</code> = TLS 1.3 exporter, label <code>EXPORTER-commapp-v1</code>, empty context, 32 bytes. A second value with the context <code>lot</code> decides which of two connections stays when both sides call at the same moment.</p>
+<p><strong>Vault.</strong></p>
+<pre><code>passphrase key = Argon2id(passphrase, salt, 256 MiB, 3 passes)
+master key     = HKDF-SHA-256(salt, F(&quot;master-key&quot;, key store secret, chip secret, passphrase key),
+                              info = F(&quot;vault-key&quot;))
+vault          = XChaCha20-Poly1305(master key, random database key, aad = header)
+</code></pre>
+<p>The header holds the format version, the salt, the settings of Argon2id and which ingredients are in use. Because it is covered too, nobody can quietly weaken or remove one.</p>
+<p>An ingredient that isn&#39;t used is an empty part in the frame. The chip is always empty today.</p>
+<p><strong>Media.</strong> Each sender has a random key for each call. HKDF derives one key for each kind of stream, and SFrame does the rest as in RFC 9605.</p>
+<p><strong>Live words.</strong> Who is in a voice room, and the keys of a call, are sealed with XChaCha20-Poly1305 under a key from the group&#39;s MLS exporter with the label <code>live</code>. The connection proves who sent them.</p>
+<p><strong>Groups.</strong> groups.md has the limits, the order of the checks, and the rules for winners and repairs.</p>
+<h2 id="build-it-and-check-it">Build it and check it</h2>
+<p>This works once the code is public. You need the Rust version named in <code>rust-toolchain.toml</code>, a C compiler, and Node 22 for the interface. The first build takes a while, because the cryptography and the database are built from source.</p>
+<pre><code>cargo test --workspace --locked
+cargo run --release -p tracker --bin ratatosk-tracker -- --help
+cd ui &amp;&amp; npm ci &amp;&amp; npm test &amp;&amp; npm run build
+</code></pre>
+<p><strong>Where to look first,</strong> if you want to find mistakes. The most valuable places are the ones that are our own idea:</p>
+<ol>
+<li><code>crates/hybrid-sign</code>: the frame and the double signature.</li>
+<li><code>crates/engine/src/peer.rs</code>: what happens before a connection counts as checked.</li>
+<li><code>crates/engine/src/group/</code>: signed changes, the choice of a winner, and repairs.</li>
+<li><code>crates/tracker/src/</code>: what a stranger can reach.</li>
+</ol>
+<p>The code isn&#39;t public yet, and there is no private address for reporting security flaws. Both follow. Until then, please don&#39;t publish a way to attack people who already test the app.</p>
+
+  </main>
+</div>
+<footer class="plain">
+  <div class="wrap">
+    <p>The code and the other files that this page names will follow on GitHub. Found a mistake? <a href="https://github.com/casperzeil/ratatosk-chat/issues">Tell us</a>.</p>
+    <p>This website is hosted by <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub</a>, which stores the internet addresses (IP addresses) of visitors for security purposes. We can’t switch that off. It shows who opened the website, not who uses the app. Downloads will come from GitHub too.</p>
+    <p><a href="index.html">Back to the start page</a></p>
+  </div>
+</footer>
+<script src="technical.js"></script>
+</body>
+</html>

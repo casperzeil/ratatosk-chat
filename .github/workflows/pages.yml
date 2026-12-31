@@ -1,0 +1,59 @@
+# Puts the website online with GitHub Pages. Started by hand, from main only.
+name: Pages
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Exactly these files go online
+        run: |
+          cat > "$RUNNER_TEMP/expected" <<'FILES'
+          fonts/LICENSE-Onest.txt
+          fonts/onest-latin-ext-wght-normal.woff2
+          fonts/onest-latin-wght-normal.woff2
+          how.html
+          img/app.webp
+          img/icon.svg
+          img/share.png
+          index.html
+          ratatosk-cab.pdf
+          ratatosk-dependencies.pdf
+          ratatosk-risk-assessment.pdf
+          site.js
+          style.css
+          technical.css
+          technical.html
+          technical.js
+          why.html
+          FILES
+          (cd site && find . ! -type d -printf '%P\n' | LC_ALL=C sort) | diff "$RUNNER_TEMP/expected" -
+          test -z "$(find site -type l)"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+  # A job of its own, because its token can publish. It checks nothing out and runs nothing of ours.
+  publish:
+    needs: collect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

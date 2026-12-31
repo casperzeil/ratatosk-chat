@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratatosk Chat: talk with your friends, no company in between</title>
+<meta name="description" content="A simple peer-to-peer desktop app for gamers and their friends, with voice, chat and screen sharing. No company in the middle, no account, no ads.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#12302D">
+<link rel="canonical" href="https://ratatosk.chat/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ratatosk.chat/">
+<meta property="og:title" content="Talk with your friends. No company in between.">
+<meta property="og:description" content="Ratatosk Chat is a simple peer-to-peer desktop app for gamers and their friends, with voice, chat and screen sharing.">
+<meta property="og:image" content="https://ratatosk.chat/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+
+<header class="hero front">
+  <nav aria-label="Page">
+    <a class="brand" href="#top"><img src="img/icon.svg" width="36" height="36" alt="">Ratatosk Chat</a>
+    <div>
+      <a href="how.html">How it works</a>
+      <a href="why.html">Why it matters</a>
+      <a href="#compare">Compare</a>
+      <a href="#questions">Questions</a>
+      <a href="#limits">What we can’t promise</a>
+      <a href="#open">Open source</a>
+      <a href="technical.html">Technical details</a>
+      <a href="#download">Download</a>
+    </div>
+  </nav>
+
+  <svg class="tree" viewBox="0 0 1440 800" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs>
+      <path id="leaf" d="M0 0C10 -22 36 -28 58 -14C44 8 20 14 0 0Z"/>
+    </defs>
+    <!-- branches behind the trunk -->
+    <g class="bark2">
+      <path d="M1230 330C1120 300 1040 210 1010 90C1000 50 1000 10 1004 -20H1030C1030 60 1070 170 1130 220C1180 262 1230 270 1260 270Z"/>
+      <path d="M1330 260C1370 190 1400 120 1450 90V140C1420 170 1390 240 1370 320Z"/>
+    </g>
+    <g class="leaves2">
+      <use href="#leaf" transform="translate(1016 60) rotate(200)"/><use href="#leaf" transform="translate(1022 110) rotate(-20)"/>
+      <use href="#leaf" transform="translate(1050 172) rotate(190)"/><use href="#leaf" transform="translate(1010 20) rotate(-30)"/>
+      <use href="#leaf" transform="translate(1100 208) rotate(-55)"/><use href="#leaf" transform="translate(1410 130) rotate(-100)"/>
+    </g>
+    <!-- trunk and the long branch -->
+    <path class="bark" d="M1205 -20C1225 180 1235 330 1190 450C1150 552 1050 600 900 612C640 632 330 640 -20 742V820H1460V-20Z"/>
+    <path class="carve" d="M1262 -20C1284 190 1286 350 1236 480C1190 590 1080 640 910 652C650 670 340 690 -20 790"/>
+    <path class="carve" d="M1330 -20C1352 200 1346 380 1290 520C1240 640 1120 690 930 700C700 712 480 730 250 780"/>
+    <path class="carve" d="M1400 820C1330 800 1270 730 1310 660C1345 600 1430 630 1412 690C1398 734 1342 718 1354 684"/>
+    <g class="leaves">
+      <use href="#leaf" transform="translate(120 702) rotate(-28) scale(.9)"/><use href="#leaf" transform="translate(205 684) rotate(200) scale(.8)"/>
+      <use href="#leaf" transform="translate(620 640) rotate(-150) scale(.9)"/><use href="#leaf" transform="translate(1222 210) rotate(170) scale(1.1)"/>
+      <use href="#leaf" transform="translate(1212 120) rotate(215)"/>
+    </g>
+    <!-- Ratatosk, from the app's icon -->
+    <g transform="translate(700 266) scale(6.1)">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path class="fur-line" stroke-width="8.5" d="M31 50.500C49 53.500 57.500 42 55 29C53 21 48 18.950 42.500 18.950"/>
+      </g>
+      <circle class="fur" cx="42.500" cy="24" r="9.300"/>
+      <path class="fur" d="M18.500 56C14.500 56 14.500 52 18.500 51.500L21.500 51C16.500 46 17.500 39 21.500 35C15.500 36 9.500 32 9.500 27.500C9.500 25 11.500 24 13.500 22C15 20.500 16 19 18 18.300C17 14 18 9 21.500 5.500C22 9.500 23.500 13 25.500 16.500C29.500 19 31 24 30 29C36.500 34 39 42 36.500 50C35 54 32.500 56 28.500 56Z"/>
+      <path class="cut" d="M15.300 26Q18 21.300 22.500 23Q20.500 28 15.300 26Z"/>
+      <path class="cut-line" d="M23 52C32 53.500 35 47 32.500 42.500C30 38.500 24 40 24.500 44.500C25 48 29.500 47.800 29 45"/>
+      <path class="cut-line" d="M39 51C50 50.500 56 41 53.700 30C51.500 18 37.500 16 37 25C37 30.500 45.500 31 45.500 25.500C45.500 22.800 41.800 22.600 41.600 25"/>
+    </g>
+  </svg>
+
+  <div class="intro" id="top">
+    <h1>Talk with your friends. No company in between.</h1>
+    <p>Ratatosk Chat is a simple peer-to-peer desktop app for gamers and their friends, with voice, chat and screen sharing. Your computers talk to each other, so there is no company in the middle that can read it, sell it, change it or close it. And it will be open source: the code follows <a href="https://github.com/casperzeil/ratatosk-chat">on GitHub</a>.</p>
+    <p class="act"><a class="button" href="#download">Download</a> <a href="how.html">See how it works</a></p>
+    <p class="status">For Windows, Mac and Linux. No phone app.</p>
+    <!-- status:start -->
+    <p class="status">In development. The first public version isn’t out yet.</p>
+    <!-- status:end -->
+  </div>
+</header>
+
+<main id="main">
+
+<section class="wrap app">
+  <figure>
+    <img src="img/app.webp" width="1600" height="1000" alt="The Ratatosk window. On the left, a group called Thursday squad with its channels and the friends in voice. In the middle, a friend’s shared game with the chat below it.">
+    <figcaption>Ratatosk during development. The people and the game are made up.</figcaption>
+  </figure>
+  <h2>Everything for an evening together</h2>
+  <dl>
+    <div><dt>Voice rooms</dt><dd>Click to drop in, click to leave. Up to 10 people talking.</dd></div>
+    <div><dt>Direct calls</dt><dd>Ring one friend, outside of any group. They hear nothing from you, and you nothing from them, until they answer.</dd></div>
+    <div><dt>Cameras</dt><dd>See each other while you talk. Each time, you see your own picture first, and your friends see you only if you say yes.</dd></div>
+    <div><dt>Screen sharing</dt><dd>Show your game, with its sound, to up to 4 friends at once. How many depends on your upload speed. You can save the last 30 seconds as a clip.</dd></div>
+    <div><dt>Chat and memes</dt><dd>Pictures, clips, replies, reactions and your group’s own emoji.</dd></div>
+    <div><dt>LAN games</dt><dd>Play home network games from different homes, with people you trust. An experiment for Windows and Linux, off until you switch it on.</dd></div>
+    <div><dt>Private groups</dt><dd>Up to 50 friends, by invitation only. Give the group its own look, and plan your next game night.</dd></div>
+    <div><dt>No sign-up</dt><dd>No email, no phone number, no ID. You type a nickname.</dd></div>
+    <div><dt>No price tag</dt><dd>No ads, no paid tiers, no coins, no collecting of statistics.</dd></div>
+  </dl>
+</section>
+
+<section class="goal">
+  <div class="wrap">
+    <h2>One thing you don’t have to worry about</h2>
+    <div class="prose">
+      <p>Apps change overnight. They get sold, banned or shut down, and every time you and your friends have to adapt or move. We think people deserve at least one thing that stays put: an app that opens, connects you to your friends, and gets out of the way.</p>
+      <p>We want it to still be there in ten years, working the way you remember, and nobody can take your copy away from you.</p>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <h2>What’s different</h2>
+    <p class="lead">With most apps, what you say goes to a company’s computers first. Ratatosk takes the company out of the middle. Pick something that could happen, and see what it does to five friends.</p>
+
+    <fieldset class="events" id="events">
+      <legend>What happens?</legend>
+      <label><input type="radio" name="event" value="normal" checked><span>An ordinary evening</span></label>
+      <label><input type="radio" name="event" value="closes"><span>The company closes</span></label>
+      <label><input type="radio" name="event" value="blocked"><span>A country blocks it</span></label>
+      <label><input type="radio" name="event" value="breach"><span>Someone breaks in</span></label>
+      <label><input type="radio" name="event" value="rules"><span>The rules change</span></label>
+    </fieldset>
+
+    <div class="demo" id="demo" data-event="normal">
+      <figure>
+        <h3>A typical app</h3>
+        <svg viewBox="0 0 400 310" role="img" aria-label="Five friends, each connected only to the company’s servers in the middle.">
+          <g class="lines"><path d="M200 160V45M200 160L345 135M200 160L290 270M200 160L110 270M200 160L55 135"/></g>
+          <g class="hub"><rect x="146" y="124" width="108" height="72" rx="8"/><text x="200" y="155">The company’s</text><text x="200" y="174">servers</text></g>
+          <g class="who"><circle cx="200" cy="38" r="24"/><circle cx="345" cy="135" r="24"/><circle cx="290" cy="270" r="24"/><circle cx="110" cy="270" r="24"/><circle cx="55" cy="135" r="24"/>
+          <text x="200" y="44">D</text><text x="345" y="141">E</text><text x="290" y="276">M</text><text x="110" y="276">K</text><text x="55" y="141">L</text></g>
+        </svg>
+        <figcaption id="say-typical" aria-live="polite">Everything passes through the company. It works well, as long as the company does, and as long as you can reach it.</figcaption>
+      </figure>
+      <figure>
+        <h3>Ratatosk</h3>
+        <svg viewBox="0 0 400 310" role="img" aria-label="Five friends, each connected directly to all the others. A small tracker in the middle only helps them find each other.">
+          <g class="finds"><path d="M200 160V45M200 160L345 135M200 160L290 270M200 160L110 270M200 160L55 135"/></g>
+          <g class="mesh"><path d="M200 38L345 135L290 270H110L55 135ZM200 38L290 270L55 135H345L110 270Z"/></g>
+          <g class="tracker"><circle cx="200" cy="164" r="19"/><text x="200" y="168">tracker</text></g>
+          <g class="who"><circle cx="200" cy="38" r="24"/><circle cx="345" cy="135" r="24"/><circle cx="290" cy="270" r="24"/><circle cx="110" cy="270" r="24"/><circle cx="55" cy="135" r="24"/>
+          <text x="200" y="44">D</text><text x="345" y="141">E</text><text x="290" y="276">M</text><text x="110" y="276">K</text><text x="55" y="141">L</text></g>
+        </svg>
+        <figcaption id="say-ratatosk" aria-live="polite">Every computer talks to the others. A small helper called a tracker let them find each other. It only stays to help if two of them can’t connect directly.</figcaption>
+      </figure>
+    </div>
+    <p class="further"><a href="how.html">How an evening works, step by step</a></p>
+  </div>
+</section>
+
+<section class="wrap compare" id="compare">
+  <h2>Why choose Ratatosk Chat</h2>
+  <p class="lead">Choose it if you want a place for your group that stays yours. No company runs it, there is no account that anyone can take away, and everyone gets every feature, because there is no paid tier. Here it is beside three that gamers already use.</p>
+  <table>
+    <thead><tr><td></td><th scope="col">Ratatosk Chat</th><th scope="col">Discord</th><th scope="col">TeamSpeak</th><th scope="col">Steam Chat</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Who runs it</th><td>You and your friends. A small tracker, which anyone can host, helps your computers meet, and passes sealed traffic on when they can’t connect directly</td><td>Discord, on its own servers</td><td>Whoever hosts <a href="https://teamspeak.com/features/overview">the server</a>, which can be you</td><td>Valve, on <a href="https://steamcommunity.com/updates/chatupdate">its own servers</a></td></tr>
+      <tr><th scope="row">Sharing your screen</th><td>Up to 2560 × 1600 at 60 frames a second, for up to 4 friends. 4K, and up to 8K, are experiments that need the right graphics card on every side</td><td><a href="https://support.discord.com/hc/en-us/articles/360040816151-Go-Live-and-Screen-Share">720p at 30 for free</a>, up to 4K at 60 with Nitro. Up to 50 viewers</td><td><a href="https://www.teamspeak.com/en/">Up to 4K at 60</a>, in TeamSpeak 6, which is in beta</td><td>You can broadcast a game. We found no official figure for the quality</td></tr>
+      <tr><th scope="row">Largest file</th><td>No limit you’re likely to reach. Over 100 MB, your friend has to accept it, and you need a direct connection</td><td><a href="https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ">20 MB for free</a>, 50 MB with Nitro Basic, up to 1 GB with Nitro</td><td>We found no official figure</td><td>We found no official figure. A user reports <a href="https://steamcommunity.com/discussions/forum/10/6756004301625458632/">30 MB for pictures</a></td></tr>
+      <tr><th scope="row">Playing home network games from different homes</th><td>LAN games, an experiment for Windows and Linux. Tried with one game so far, Terraria</td><td>We know of nothing built in</td><td>We know of nothing built in</td><td><a href="https://store.steampowered.com/remoteplay">Remote Play Together</a> streams a local multiplayer game to your friends</td></tr>
+      <tr><th scope="row">Encrypted end to end</th><td>Voice, video, chat and files, with methods that are also made to hold against future quantum computers. No outside expert has checked it yet</td><td><a href="https://discord.com/blog/every-voice-and-video-call-on-discord-is-now-end-to-end-encrypted">Voice and video calls</a>, except stage channels. Checked by outside experts. Text isn’t</td><td><a href="https://teamspeak.com/features/overview">Global chat</a>. Voice is encrypted, but we found no promise that it’s end to end</td><td><a href="https://steamcommunity.com/updates/chatupdate">Voice is encrypted</a>, but we found no promise that it’s end to end</td></tr>
+      <tr><th scope="row">Your internet address</th><td>Everyone in your groups can see it, unless you hide it from them. Then calls may lag a little, and files over 100 MB don’t come through. The tracker you use always sees it</td><td><a href="https://discord.com/blog/how-it-all-goes-live-an-overview-of-discords-streaming-technology">Hidden from others in a call</a>. Discord sees it</td><td>The server sees it. In the beta, <a href="https://community.teamspeak.com/t/teamspeak-6-0-0-beta3-foundation-i-update/62417">shared screens can go directly</a> between computers</td><td><a href="https://steamcommunity.com/updates/chatupdate">Hidden from others in a call</a>. Valve sees it</td></tr>
+      <tr><th scope="row">Price</th><td>Free, with nothing to buy</td><td>Free, or <a href="https://discord.com/nitro">$2.99 to $9.99 a month</a> for Nitro</td><td>We found no official price for TeamSpeak 6. A <a href="https://community.teamspeak.com/t/teamspeak-in-2027-what-s-coming-next/66056">free licence with limited capacity</a> is planned</td><td>Free with Steam</td></tr>
+      <tr><th scope="row">On your phone</th><td>No</td><td>Yes</td><td><a href="https://www.teamspeak.com/en/">Yes</a></td><td><a href="https://store.steampowered.com/mobile">Yes, for chat</a></td></tr>
+      <tr><th scope="row">How proven it is</th><td>A few friends are testing it. No public version yet</td><td>In use for years</td><td>In use for years. TeamSpeak 6 is in beta</td><td>In use for years</td></tr>
+    </tbody>
+  </table>
+  <p class="note">For Ratatosk this is test version 0.0.8. One graphics card made 57 pictures a second at 8K in our own test, so it’s not a steady 60 yet, and that wasn’t a whole share between two computers. How good a shared screen looks depends on the computer and the internet connection of whoever shares it, and nobody has tried it with 4 viewers yet, or a call with 10 people. We looked up the others on 29 December 2026, on their own pages where we could. Prices and limits change, so follow the links before you decide.</p>
+  <div class="sides">
+    <div>
+      <h3>Where Ratatosk stands out</h3>
+      <ul>
+        <li>No company can close it, sell it or change the rules of your group.</li>
+        <li>You need no email address, no phone number and no subscription.</li>
+        <li>A large file goes straight from your computer to your friend’s.</li>
+        <li>New versions can reach you from a friend who already has them.</li>
+        <li>You can play LAN games in the same app you talk in, as an experiment so far.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Where the others are ahead</h3>
+      <ul>
+        <li>Your friends are probably there already.</li>
+        <li>They have proven themselves for years, and they work on phones.</li>
+        <li>Discord and Steam can help you get your account back. If you lose your computer and your 24 words, nobody can restore who you were here.</li>
+        <li>They also have staff who can act when you report somebody. Here you block, or a moderator removes them.</li>
+        <li>Discord carries huge communities. A group here holds 50 people, with 10 talking at once.</li>
+        <li>Discord keeps messages on its servers, so they arrive even if the sender has gone. Here, a friend who has the message must be online.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="wrap questions" id="questions">
+  <h2>Questions gamers ask</h2>
+  <dl>
+    <div><dt>Does it lag?</dt><dd>Your voice goes straight between your computers whenever they can connect directly. We aim for less than a tenth of a second from mouth to ear. Nobody has measured that on real home connections yet.</dd></div>
+    <div><dt>Does it cost frames?</dt><dd>We aim for at most 1% fewer frames while you talk, and at most 5% while you share your screen. Our measurements of version 0.0.8, with one game on one virtual computer with Windows, missed both: about 4% while talking, about 10% while also sharing, and about 16% in a call with four friends who all have their cameras on. The game had no frame limit. We’re working on it.</dd></div>
+    <div><dt>Is it safe with anti-cheat?</dt><dd>Ratatosk never puts anything inside your game. That’s a rule we build by. If you want to see your friends over the game, that is an ordinary window on top of it, and it’s off until you turn it on. We still have to try it with the common anti-cheat systems, so we can’t promise that none of them objects.</dd></div>
+    <div><dt>Can the others see my IP address?</dt><dd>Yes, because your computers connect directly. If you don’t know everyone in a group well, switch on “Hide my internet address from friends” before you join. The tracker you use still sees it, and so does anyone who passes your traffic along. Calls may then lag a little.</dd></div>
+    <div><dt>Why not Jami or Mumble?</dt><dd><a href="https://docs.jami.net/user/introduction.html">Jami</a> is the closest to our idea, and also works on phones. <a href="https://www.mumble.info/">Mumble</a> is great for voice if someone hosts a server. Both have been in use for years, and Ratatosk is still being tested. The <a href="ratatosk-risk-assessment.pdf">risk assessment compares them</a>.</dd></div>
+  </dl>
+</section>
+
+<section class="why" id="why">
+  <div class="wrap">
+    <h2>Why this matters</h2>
+    <p class="lead">When one company sits in the middle, one decision, one court order or one mistake reaches everybody at once. These things all happened.</p>
+    <ul class="happened">
+      <li><h3>Blocked</h3><p>In October 2024 a court blocked Discord in Turkey, also for everyone who only used it to play with friends.</p><p class="src">Source: <a href="https://www.dailysabah.com/business/tech/turkiye-blocks-social-platform-discord-amid-child-safety-concerns">Daily Sabah</a></p></li>
+      <li><h3>Closed</h3><p>Microsoft shut Skype down in May 2025, after 22 years.</p><p class="src">Source: <a href="https://www.tomshardware.com/software/video-conferencing/microsoft-finally-retires-skype-after-22-years-of-service">Tom’s Hardware</a></p></li>
+      <li><h3>Changed</h3><p>WhatsApp’s founder wanted “No Ads!” In June 2025 its new owner announced ads.</p><p class="src">Source: <a href="https://fortune.com/2025/06/16/whatsapp-ads-cofounders-jan-koum-brian-acton/">Fortune</a></p></li>
+      <li><h3>Leaked</h3><p>In October 2025 Discord said that about 70,000 users may have had photos of their ID exposed, through a company it worked with.</p><p class="src">Source: <a href="https://discord.com/press-releases/update-on-security-incident-involving-third-party-customer-service">Discord</a></p></li>
+    </ul>
+    <p class="further"><a href="why.html">What happened, and how Ratatosk is different</a></p>
+  </div>
+</section>
+
+<section class="limits" id="limits">
+  <div class="wrap">
+    <h2>What we can’t promise</h2>
+    <p class="lead">You can only depend on something if you know where it ends.</p>
+    <ul>
+      <li><h3>It’s made for friends, not for secret sources</h3><p>We build Ratatosk for gamers and groups of friends, with more protection than you might expect from an app like that. It isn’t a tool for journalists or whistleblowers. If your freedom or safety depends on staying hidden, use something made for that, such as <a href="https://signal.org/">Signal</a>.</p></li>
+      <li><h3>It hasn’t been checked by outsiders yet</h3><p>So far the reviews are our own, and an AI made them, like the code. <a href="#who">Here is who makes Ratatosk</a>. Independent experts must review the encryption before the first public release. Until they have, please don’t use it for anything where your safety is at stake.</p></li>
+      <li><h3>It can still be blocked</h3><p>There’s no single company address to block. But the first version doesn’t disguise its traffic, so a country that puts in the effort could recognise and block it.</p></li>
+      <li><h3>Somebody has to be online</h3><p>A message reaches you when a friend who has it is online at the same time as you. If nobody is, it waits, and the app tells you so.</p></li>
+    </ul>
+    <p class="further"><a href="how.html#limits">Everything we can’t promise</a></p>
+  </div>
+</section>
+
+<section class="wrap stay" id="who">
+  <h2>Who makes Ratatosk Chat</h2>
+  <div class="prose">
+    <p>Ratatosk is a passion project led by one person: a systems and network architect with 15 years of Linux experience and a background in penetration testing. The code is written by Claude, an AI by Anthropic, because one person can’t write all of it in their free time.</p>
+    <p>The project lead reads the code to understand and check it, the most important parts first, but not every line. Independent experts still have to check the security before the first public release.</p>
+  </div>
+</section>
+
+<section class="open" id="open">
+  <div class="wrap">
+    <h2>The code is yours too</h2>
+    <div class="prose">
+      <p>Ratatosk will be fully open source under <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a>. The code isn’t online yet, but it will follow on GitHub. Then anyone can read it and look for mistakes. You may also make your own version, which is called a fork, and change it however you want. If you share it, share its code under the same terms.</p>
+      <p><b>We ask one thing: don’t use it maliciously.</b> It was made so that people can feel safe.</p>
+      <p><a class="button" href="https://github.com/casperzeil/ratatosk-chat">Ratatosk Chat on GitHub</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap documents" id="documents">
+  <h2>Every detail, open to read</h2>
+  <ul>
+    <li>
+      <h3><a href="ratatosk-dependencies.pdf" download>What Ratatosk is made of (PDF)</a></h3>
+      <p>Every dependency: the packages by others that the app and the tracker are built on, with their versions and licences.</p>
+    </li>
+    <li>
+      <h3><a href="technical.html">Technical details</a></h3>
+      <p>How the encryption, the key exchange, the tracker and the rest work, for readers who know the field.</p>
+    </li>
+    <li>
+      <h3><a href="ratatosk-cab.pdf" download>CAB document (PDF)</a></h3>
+      <p>What a review board would read before a launch: what is in the release, and what has to be true first.</p>
+    </li>
+    <li>
+      <h3><a href="ratatosk-risk-assessment.pdf" download>Risk assessment (PDF)</a></h3>
+      <p>What protects you, what could go wrong, and what we do about it.</p>
+    </li>
+  </ul>
+</section>
+
+<section class="download" id="download">
+  <div class="wrap">
+<!-- download:start -->
+    <h2>Download</h2>
+    <p class="lead">Ratatosk Chat isn’t released yet. A small group of friends is testing it first. When it’s ready, you’ll find it here and on the <a href="https://github.com/casperzeil/ratatosk-chat/releases">GitHub download page</a>, for Windows, Linux and macOS.</p>
+    <ul class="files">
+      <li>
+        <div class="soon">Windows: not out yet</div>
+        <div class="sum">Checksum (SHA-256)<code>Shown here with the first release</code></div>
+      </li>
+      <li>
+        <div class="soon">Linux: not out yet</div>
+        <div class="sum">Checksum (SHA-256)<code>Shown here with the first release</code></div>
+      </li>
+      <li>
+        <div class="soon">macOS: not out yet</div>
+        <div class="sum">Checksum (SHA-256)<code>Shown here with the first release</code></div>
+      </li>
+    </ul>
+    <p class="lead">A checksum is a file’s fingerprint. If the fingerprint of your download is the same as the one listed here, the file arrived complete and unchanged. You’ll be able to check that on this page with one click.</p>
+<!-- download:end -->
+  </div>
+</section>
+</main>
+
+<footer>
+  <svg viewBox="0 0 1440 220" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+    <path class="root" d="M560 0C540 60 440 90 300 100C180 108 80 130 -20 190V150C80 90 190 70 300 62C400 54 440 30 450 0Z"/>
+    <path class="root" d="M880 0C900 60 1000 90 1140 100C1260 108 1360 130 1460 190V150C1360 90 1250 70 1140 62C1040 54 1000 30 990 0Z"/>
+    <path class="root" d="M530 0H910C880 60 850 84 866 128C878 160 910 176 940 206C880 200 826 176 806 140C790 112 770 96 742 104C732 140 736 170 722 212C704 170 708 140 698 104C670 96 650 112 634 140C614 176 560 200 500 206C530 176 562 160 574 128C590 84 560 60 530 0Z"/>
+    <path class="rootcut" d="M640 0C640 50 616 80 612 116C608 140 590 158 566 176M800 0C800 50 824 80 828 116C832 140 850 158 874 176M720 0V84"/>
+  </svg>
+  <div class="wrap">
+    <div>
+      <h2>Who is Ratatosk?</h2>
+      <p>In Norse mythology, Ratatosk is the squirrel who runs up and down the world tree Yggdrasil, carrying messages between the eagle at the top and the dragon at the roots. He belongs to neither side. He just makes sure the message gets there. Most of the messages were insults, so he would feel at home on game night. Ratatosk Chat is named after him, and inside the app it just says Ratatosk.</p>
+    </div>
+    <div>
+      <p><a href="https://github.com/casperzeil/ratatosk-chat">Ratatosk Chat on GitHub</a>, where the code will follow<br><a href="#open">Open source</a><br><a href="technical.html">Technical details</a><br><a href="ratatosk-cab.pdf" download>CAB document (PDF)</a><br><a href="ratatosk-risk-assessment.pdf" download>Risk assessment (PDF)</a><br><a href="ratatosk-dependencies.pdf" download>All dependencies (PDF)</a><br><a href="how.html">How it works</a><br><a href="why.html">Why it matters</a><br><a href="how.html#limits">What we can’t promise</a><br><a href="#download">Download</a></p>
+      <p>This website is hosted by <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub</a>, which stores the internet addresses (IP addresses) of visitors for security purposes. We can’t switch that off. It shows who opened the website, not who uses the app. Downloads will come from GitHub too.</p>
+      <p>This page has no cookies and no visitor counter, and loads nothing from other websites. The facts about other apps were checked on 24 December 2026, and those in the comparison on 29 December 2026.</p>
+    </div>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

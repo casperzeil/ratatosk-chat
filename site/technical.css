@@ -1,0 +1,61 @@
+/* The technical page. Fonts, colours and the basics come from style.css. */
+.top { display: flow-root; padding-bottom: clamp(40px, 6vw, 72px); background: var(--deep); color: var(--pale); }
+.top a { color: inherit; }
+.top h1 { max-width: 18em; margin-top: clamp(36px, 6vw, 72px); font-size: clamp(2.1rem, 4.6vw, 3.4rem); }
+.intro-text { display: grid; gap: 1em; max-width: 66ch; margin-top: 22px; font-size: 1.1rem; }
+.technical .intro-text code { background: var(--bark); }
+.columns { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 72px; align-items: start; padding-block: 56px 96px; }
+
+.contents { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 0.95rem; }
+.contents summary { font-weight: 650; cursor: pointer; }
+.contents nav { display: block; width: auto; margin: 10px 0 0; }
+.contents a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--quiet); text-decoration: none; line-height: 1.35; }
+.contents a:hover { color: var(--ink); text-decoration: underline; }
+.contents a[aria-current] { background: var(--panel); color: var(--ink); font-weight: 600; }
+
+.technical main { max-width: 860px; }
+.technical main > * + * { margin-top: 1.1em; }
+.technical main > p, .technical main > ul, .technical main > ol, .technical main > blockquote { max-width: 72ch; }
+.technical h2 { font-size: clamp(1.7rem, 3.2vw, 2.2rem); }
+.technical main > * + h2 { margin-top: 2.2em; }
+.technical main > * + h3 { margin-top: 2em; }
+.technical h4 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.technical main ul { list-style: disc; }
+.technical main ol { list-style: decimal; }
+.technical main ul, .technical main ol { padding-left: 1.4em; }
+.technical main li + li { margin-top: 0.4em; }
+.technical code { font: 0.88em/1.5 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.technical :not(pre) > code { padding: 0.12em 0.36em; border-radius: 4px; background: var(--panel); }
+.technical pre { margin-bottom: 0; padding: 18px 20px; border-radius: 10px; background: var(--deep); color: var(--pale); overflow-x: auto; }
+.technical pre code { overflow-wrap: normal; }
+.technical blockquote { margin-inline: 0; margin-bottom: 0; padding: 18px 22px; border-radius: 10px; background: var(--panel); }
+.technical figure { margin-block: 2em; }
+.technical figure svg { display: block; width: 100%; height: auto; border-radius: 12px; }
+.scroll { overflow-x: auto; }
+.whole { white-space: nowrap; }
+.technical table { margin: 0; font-size: 0.95rem; }
+.technical th, .technical td { padding: 11px 18px 11px 0; }
+.technical tbody th { width: auto; min-width: 9em; }
+.technical td { min-width: 8em; }
+.plain { padding: 40px 0 56px; }
+.plain .wrap { margin-top: 0; }
+
+@media (max-width: 1000px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 28px; }
+  .contents { position: static; max-height: none; padding: 14px 16px; border-radius: 10px; background: var(--panel); }
+}
+@media (max-width: 640px) {
+  /* style.css stacks the start page's table on a phone. Here tables scroll sideways instead. */
+  .technical thead { display: table-header-group; }
+  .technical tbody tr { display: table-row; }
+  .technical tbody td { display: table-cell; }
+  .technical td::before { content: none !important; }
+  .technical th, .technical td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); }
+  /* Drawings keep a readable size, and scroll. */
+  .technical figure { overflow-x: auto; }
+  .technical figure svg { width: 720px; max-width: none; }
+}
+@media print {
+  .top nav, .contents, .plain { display: none; }
+  .columns { display: block; }
+}
