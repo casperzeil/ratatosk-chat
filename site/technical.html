@@ -33,7 +33,7 @@
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><td></td><td></td></tr></thead><tbody><tr><th scope="row">Describes</th><td>Test version 0.0.8 for Linux and Windows, which only friends of the project have. What version 0.1.0 adds is described too and says so. It isn&#39;t finished yet, and its results aren&#39;t in</td></tr>
 <tr><th scope="row">Code</th><td>Not public yet. It follows on GitHub, under GPL-3.0</td></tr>
 <tr><th scope="row">Date</th><td>31 December 2026</td></tr>
-<tr><th scope="row">Status</th><td>In development. No release, and no outside security review yet</td></tr></tbody></table></div>
+<tr><th scope="row">Status</th><td>In development. No release, and no independent security audit</td></tr></tbody></table></div>
 </div>
   </div>
 </header>
@@ -75,7 +75,7 @@
 </ul>
 <p><strong>What is important to know</strong> before you rely on it:</p>
 <ul>
-<li><strong>No outside expert has reviewed the encryption.</strong> That has to happen before the public release. Until then, don&#39;t use Ratatosk where your safety depends on it.</li>
+<li><strong>The encryption has not been audited by independent professionals,</strong> and the public release won&#39;t wait for one. Don&#39;t use Ratatosk where your safety depends on it.</li>
 <li><strong>AI did most of the work.</strong> The code, the tests, most of the detailed design and the internal security reviews were made by Claude, an AI by Anthropic. The idea, the goals and the final say are those of the project lead, a systems and network architect with a background in penetration testing, who reads the code to understand and check it, the most important parts first, but not every line. The reviewer is separate from the builder and has found serious mistakes, but both are the same kind of AI and can share blind spots. &quot;Reviewed&quot; on this page never means an independent review.</li>
 <li><strong>Most tests ran on Linux with a simulated network.</strong> Real home connections and many devices at once are largely untested.</li>
 <li><strong>Where this page and the code differ, the code is right</strong> and the page has a mistake. Please report it.</li>
@@ -129,7 +129,7 @@
 <tr><th scope="row">Updates in the app (<code>crates/update</code>)</th><td>Puts a checked new version in the place of the old one</td><td>Rust</td><td>Built for Linux and Windows, from version 0.0.8 on. See <a href="#updates-in-the-app">Updates in the app</a></td></tr></tbody></table></div>
 <p>layout.md shows where everything is in the repository.</p>
 <h2 id="the-cryptography-at-a-glance">The cryptography at a glance</h2>
-<p>The rule is <strong>hybrid wherever we control the format</strong>: a well-known classical algorithm and a post-quantum one together, so that an attacker has to break both. We use no cryptographic primitives of our own. We do combine existing ones in our own ways, and those combinations are where an outside review should look first.</p>
+<p>The rule is <strong>hybrid wherever we control the format</strong>: a well-known classical algorithm and a post-quantum one together, so that an attacker has to break both. We use no cryptographic primitives of our own. We do combine existing ones in our own ways, and those combinations are where anyone who checks our work should look first.</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><th scope="col">Used for</th><th scope="col">Algorithms</th><th scope="col">Library</th></tr></thead><tbody><tr><th scope="row">Every connection</th><td>TLS 1.3 with X25519MLKEM768 and nothing else</td><td>rustls, aws-lc-rs</td></tr>
 <tr><th scope="row">Identity key</th><td>Ed25519 + <span class="whole">ML-DSA-65</span></td><td>ed25519-dalek, libcrux</td></tr>
 <tr><th scope="row">Device key, tracker key</th><td>Ed25519 + <span class="whole">ML-DSA-44</span></td><td>ed25519-dalek, libcrux</td></tr>
