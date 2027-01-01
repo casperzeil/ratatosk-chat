@@ -921,7 +921,7 @@ record = XChaCha20-Poly1305(key = HKDF(secret, F(&quot;record&quot;, tracker fin
 <li><strong>Old copies are noticed.</strong> Continuing from an old copy of the database would use keys twice. So a random mark, changed at every start and end, stands both in the database and in the key store, and the file system&#39;s number of the file is compared as well. A restored database keeps its history but joins its groups again with fresh keys. A whole disk or virtual machine that is set back isn&#39;t noticed.</li>
 </ul>
 <h2 id="releases-and-updates">Releases and updates</h2>
-<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Two signers build the same source, sign one list of files, and the app checks that list whatever way the file came.">
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Onest, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="The same source is built twice, two signers sign one list of files, and the app checks that list whatever way the file came.">
 <title>How a release is meant to be made and checked</title>
 <defs><marker id="diagrams-release-svg-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#1B6B5F"/></marker><marker id="diagrams-release-svg-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4C5E5A"/></marker><marker id="diagrams-release-svg-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#152422"/></marker><marker id="diagrams-release-svg-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#B4483A"/></marker></defs>
 <rect width="960" height="600" fill="#E6EFEB"/>
@@ -929,17 +929,18 @@ record = XChaCha20-Poly1305(key = HKDF(secret, F(&quot;record&quot;, tracker fin
 <text x="155.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Public source</text>
 <text x="155.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">one named commit</text>
 <rect x="345" y="30" width="270" height="90" rx="10" fill="#E3B66B"/>
-<text x="480.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Signer 1</text>
-<text x="480.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">builds and compares</text>
+<text x="480.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Build 1</text>
+<text x="480.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">on GitHub's machines</text>
 <rect x="670" y="30" width="270" height="90" rx="10" fill="#E3B66B"/>
-<text x="805.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Signer 2</text>
-<text x="805.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">builds and compares</text>
+<text x="805.0" y="69.1" font-size="16" fill="#152422" text-anchor="middle" font-weight="600">Build 2</text>
+<text x="805.0" y="92.1" font-size="16" fill="#152422" text-anchor="middle">outside of GitHub</text>
 <line x1="292" y1="75" x2="343" y2="75" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
 <path d="M155 30V14H805V28" fill="none" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
 <rect x="280" y="180" width="400" height="90" rx="10" fill="#12302D"/>
-<text x="480.0" y="208.2" font-size="15" fill="#EAF1EE" text-anchor="middle" font-weight="600">Signed release manifest</text>
+<text x="480.0" y="208.2" font-size="15" fill="#EAF1EE" text-anchor="middle" font-weight="600">List of files, signed by two of three people</text>
 <text x="480.0" y="230.2" font-size="15" fill="#EAF1EE" text-anchor="middle">size and SHA-256 of each file, commit</text>
-<text x="480.0" y="252.2" font-size="15" fill="#EAF1EE" text-anchor="middle">2 of 3 signatures, Ed25519 and ML-DSA-65</text>
+<text x="480.0" y="252.2" font-size="15" fill="#EAF1EE" text-anchor="middle">each person signs with Ed25519 and ML-DSA-65</text>
+<text x="460" y="155" font-size="15" fill="#152422" text-anchor="end">Every file has to be equal</text>
 <line x1="480" y1="120" x2="480" y2="178" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
 <line x1="805" y1="120" x2="650" y2="178" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
 <rect x="20" y="330" width="270" height="80" rx="10" fill="#A9BFB8"/>
@@ -961,11 +962,11 @@ record = XChaCha20-Poly1305(key = HKDF(secret, F(&quot;record&quot;, tracker fin
 <line x1="170" y1="410" x2="260" y2="468" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
 <line x1="480" y1="410" x2="480" y2="468" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
 <line x1="790" y1="410" x2="700" y2="468" stroke="#152422" stroke-width="2" marker-end="url(#diagrams-release-svg-t)"/>
-</svg><figcaption>Two signers build the same source, sign one list of files, and the app checks that list whatever way the file came.</figcaption></figure>
+</svg><figcaption>The same source is built twice, two signers sign one list of files, and the app checks that list whatever way the file came.</figcaption></figure>
 <p><strong>State: the signed list and the check at every start are built,</strong> and the published test versions are signed by one person. Version 0.0.8 was built twice for Linux and twice for Windows, and every file came out the same. Both builds for one system ran on the same computer, which was set back to a clean state before each. Nobody outside the project has tried it yet. releases.md describes every step of making a release.</p>
 <ul>
 <li><strong>GitHub is a place to download from, never the reason to trust a file.</strong> Whoever can replace a file can replace the checksum beside it. Trust comes from signatures.</li>
-<li>Each release has a signed list with the size and SHA-256 of every file and the source commit. Public releases need two of three signers, each with both kinds of signature, and each signer first builds the release and compares.</li>
+<li>Each release has a signed list with the size and SHA-256 of every file and the source commit. Public releases need two of three signers, each with both kinds of signature, and at least one of the two who sign has the same list from a build outside of GitHub.</li>
 <li>At every start the app compares its own files with the signed list, before it asks for any key or contacts anyone. It warns if a file is different, missing or added, and later also if a newer version has already run here. You can continue. A changed app could leave out this check. What protects against that is comparing the package&#39;s SHA-256 before you install it, and keeping the app in a folder that only an administrator can change.</li>
 <li><strong>Nothing we sign can switch off an installed app.</strong> If a version is unsafe, the app warns from version 0.0.8 on, once it has heard of that, and you decide.</li>
 </ul>
@@ -982,7 +983,7 @@ record = XChaCha20-Poly1305(key = HKDF(secret, F(&quot;record&quot;, tracker fin
 </ul>
 <p><strong>Nothing is signed that differs.</strong> Each system&#39;s files are built twice, each time from a clean start. If a single file is different, nobody signs, however good the explanation is. This rule is newer than the first test versions: 0.0.1 differed in four files and 0.0.3 in one, all of them our own programs, and 0.0.2 went out before the comparison was finished. For one day of testing, a few friends also got builds without a signature. They were never published.</p>
 <p>Until three separate people hold signing keys, every build is a test build signed by one person, and the app says so.</p>
-<p><strong>Planned for the public release: new keys, kept apart.</strong> All signing keys are made new, and no test key is used again. The project lead&#39;s key will lie on a computer used only for keys and never connected to a network, in an encrypted container that opens only with a hardware security key, and every signature is made by hand. The hardware key opens the container, but it doesn&#39;t sign, so the signing key is in that computer&#39;s memory while it is used. The <a href="ratatosk-cab.pdf">CAB document</a> shows the plan beside today&#39;s state.</p>
+<p><strong>Planned for the public release: new keys, kept apart.</strong> All signing keys are made new, and no test key is used again. The project lead&#39;s key will lie on a computer used only for signing and never connected to a network, in an encrypted container that opens only with a hardware security key and a passphrase, and every signature is made by hand. The hardware key opens the container, but it doesn&#39;t sign, so the signing key is in that computer&#39;s memory while it is used. The <a href="ratatosk-cab.pdf">CAB document</a> shows the plan beside today&#39;s state.</p>
 <h2 id="who-can-see-what">Who can see what</h2>
 <p>This is how the finished design works. Today&#39;s exceptions are in the <a href="ratatosk-risk-assessment.pdf">risk assessment</a>.</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table><thead><tr><td></td><th scope="col">Your IP address</th><th scope="col">Who talks to whom</th><th scope="col">When, and how much</th><th scope="col">Names</th><th scope="col">Content</th></tr></thead><tbody><tr><th scope="row">Your internet provider</th><td>yes</td><td>the addresses you connect to</td><td>yes</td><td>no</td><td>no</td></tr>
